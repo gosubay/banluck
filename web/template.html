@@ -451,6 +451,12 @@ button.drill:focus-visible { outline: 2px solid var(--focus); outline-offset: 2p
 .same-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 @media (max-width: 860px) { .same-grid { grid-template-columns: 1fr; } }
 .same-grid .box p { font-size: .9rem; }
+#combos tr[data-vid] { cursor: pointer; }
+#combos tr[data-vid]:hover td { background: color-mix(in srgb, var(--gold) 8%, transparent); }
+#combos tr.cur td { background: color-mix(in srgb, var(--gold) 18%, transparent); font-weight: 600; }
+#combos td.pos { color: var(--win); } #combos td.neg { color: var(--cinnabar); }
+.opts.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 860px) { .opts.three { grid-template-columns: 1fr; } }
 .eqcards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 @media (max-width: 860px) { .eqcards { grid-template-columns: 1fr; } }
 </style>
@@ -465,8 +471,21 @@ button.drill:focus-visible { outline: 2px solid var(--focus); outline-offset: 2p
     <div class="switches">
       <div class="switch" title="What a five-card bust costs you"><a href="#settings" class="switch-lab"><span class="cjk">五龙</span> bust</a>
         <span class="seg" id="seg-variant">
-          <button type="button" data-v="bust1" aria-pressed="false">lose 1×</button>
-          <button type="button" data-v="bust2" aria-pressed="true">lose 2×</button>
+          <button type="button" data-k="bust" data-v="1" aria-pressed="false">lose 1×</button>
+          <button type="button" data-k="bust" data-v="2" aria-pressed="true">lose 2×</button>
+        </span>
+      </div>
+      <div class="switch" title="Surrender a two-card 15"><a href="#settings" class="switch-lab">Surrender 15</a>
+        <span class="seg" id="seg-sur">
+          <button type="button" data-k="sur" data-v="off" aria-pressed="true">off</button>
+          <button type="button" data-k="sur" data-v="push" aria-pressed="false">bet back</button>
+          <button type="button" data-k="sur" data-v="half" aria-pressed="false">lose ½</button>
+        </span>
+      </div>
+      <div class="switch" title="What a five-card 21 pays"><a href="#settings" class="switch-lab"><span class="cjk">五龙</span> 21</a>
+        <span class="seg" id="seg-d21">
+          <button type="button" data-k="d21" data-v="3" aria-pressed="true">3×</button>
+          <button type="button" data-k="d21" data-v="2" aria-pressed="false">2×</button>
         </span>
       </div>
     </div>
@@ -500,6 +519,7 @@ button.drill:focus-visible { outline: 2px solid var(--focus); outline-offset: 2p
         <button class="btn" id="b-deal" type="button">Deal</button>
         <button class="btn hit" id="b-hit" type="button" disabled>Hit</button>
         <button class="btn stand" id="b-stand" type="button" disabled>Stand</button>
+        <button class="btn ghost" id="b-surrender" type="button" disabled hidden>Surrender</button>
         <button class="btn ghost" id="b-reset" type="button">Reset stats</button>
       </div>
     </div>

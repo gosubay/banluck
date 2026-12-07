@@ -1,6 +1,6 @@
   <div class="panel-intro">
     <h2>Settings</h2>
-    <p>One house rule changes every number on this site: what a five-card bust costs. Pick the one that matches your table. The switch in the header does the same thing.</p>
+    <p>Three house rules change the numbers on this site: what a five-card bust costs, whether you may surrender a two-card 15, and whether a five-card 21 pays extra. Pick the ones that match your table. The switches in the header do the same thing. Every combination is solved separately, banker included.</p>
   </div>
 
   <!-- Rule variant -->
@@ -11,20 +11,82 @@
       <p class="small">You bust on your fifth card, over 21, when you were going for <span class="cjk">五龙</span>. Tables disagree on what that costs.</p>
     </div>
     <div class="opts">
-      <button type="button" class="opt" data-v="bust1" aria-pressed="false">
+      <button type="button" class="opt" data-k="bust" data-v="1" aria-pressed="false">
         <span class="opt-head"><span class="opt-radio" aria-hidden="true"></span><b>Lose 1×</b><span class="tok plain">normal bust</span></span>
         <span class="hand-art sm fan" data-hand="3♠ 4♦ 5♣ 2♥ 9♠"></span>
         <span class="opt-text">A five-card bust costs the same as any other bust. Chasing <span class="cjk">五龙</span> is cheap, so you also hit four-card 17.</span>
-        <span class="opt-nums"><span>Banker's edge <b class="num" data-num="bust1.chartEV" data-dp="2" data-fmt="edge">–</b></span></span>
+        <span class="opt-nums"><span>Edge <b class="num" data-edge>–</b></span></span>
       </button>
-      <button type="button" class="opt" data-v="bust2" aria-pressed="true">
+      <button type="button" class="opt" data-k="bust" data-v="2" aria-pressed="true">
         <span class="opt-head"><span class="opt-radio" aria-hidden="true"></span><b>Lose 2×</b><span class="tok">your house rule</span></span>
         <span class="hand-art sm fan" data-hand="3♠ 4♦ 5♣ 2♥ 9♠"></span>
         <span class="opt-text">A five-card bust costs double. Chase <span class="cjk">五龙</span> only from four-card 16. Players only: a banker who busts on five cards pays 1×.</span>
-        <span class="opt-nums"><span>Banker's edge <b class="num" data-num="bust2.chartEV" data-dp="2" data-fmt="edge">–</b></span></span>
+        <span class="opt-nums"><span>Edge <b class="num" data-edge>–</b></span></span>
       </button>
     </div>
-    <p class="small">Either way, if the banker also busts it's a push.</p>
+    <p class="small">Either way, if the banker also busts it's a push. The edge on each card is with your other two switches as they are.</p>
+  </div>
+
+  <!-- Surrender -->
+  <div class="section">
+    <div class="sec-head">
+      <span class="eyebrow">Rule variant</span>
+      <h3>Surrender on a two-card 15?</h3>
+      <p class="small">Some tables let a player who is dealt 15 on two cards fold before drawing. Ban-Ban and Ban-Luck are settled first, so you can only surrender once the banker has shown he has neither. Only two-card 15s qualify; A-4 counts as 15.</p>
+    </div>
+    <div class="opts three">
+      <button type="button" class="opt" data-k="sur" data-v="off" aria-pressed="true">
+        <span class="opt-head"><span class="opt-radio" aria-hidden="true"></span><b>Not allowed</b></span>
+        <span class="hand-art sm" data-hand="7♠ 8♦"></span>
+        <span class="opt-text">15 is under 16, so you must hit it.</span>
+        <span class="opt-nums"><span>Edge <b class="num" data-edge>–</b></span></span>
+      </button>
+      <button type="button" class="opt" data-k="sur" data-v="push" aria-pressed="false">
+        <span class="opt-head"><span class="opt-radio" aria-hidden="true"></span><b>Bet back</b></span>
+        <span class="hand-art sm" data-hand="7♠ 8♦"></span>
+        <span class="opt-text">Surrender returns your whole bet. Hard 15 is worth about −0.34 if you hit, so always take it. Never surrender A-4: it can't bust on the next card.</span>
+        <span class="opt-nums"><span>Edge <b class="num" data-edge>–</b></span></span>
+      </button>
+      <button type="button" class="opt" data-k="sur" data-v="half" aria-pressed="false">
+        <span class="opt-head"><span class="opt-radio" aria-hidden="true"></span><b>Lose half</b></span>
+        <span class="hand-art sm" data-hand="7♠ 8♦"></span>
+        <span class="opt-text">Blackjack-style surrender: you give up half your bet. Hitting 15 loses less than half on average, so never use it. The numbers match "Not allowed".</span>
+        <span class="opt-nums"><span>Edge <b class="num" data-edge>–</b></span></span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Five-card 21 -->
+  <div class="section">
+    <div class="sec-head">
+      <span class="eyebrow">Rule variant</span>
+      <h3>Does <span class="cjk">五龙</span> 21 pay 3×?</h3>
+      <p class="small">Five cards totalling exactly 21. Some tables pay it 3×, others treat it as any other <span class="cjk">五龙</span> at 2×. With no bonus, two <span class="cjk">五龙</span> hands push whatever their totals. It applies to the banker too.</p>
+    </div>
+    <div class="opts">
+      <button type="button" class="opt" data-k="d21" data-v="3" aria-pressed="true">
+        <span class="opt-head"><span class="opt-radio" aria-hidden="true"></span><b>3×</b></span>
+        <span class="hand-art sm fan" data-hand="3♠ 4♦ 5♣ 2♥ 7♠"></span>
+        <span class="opt-text"><span class="cjk">五龙</span> 21 pays 3× and beats any other <span class="cjk">五龙</span>.</span>
+        <span class="opt-nums"><span>Edge <b class="num" data-edge>–</b></span></span>
+      </button>
+      <button type="button" class="opt" data-k="d21" data-v="2" aria-pressed="false">
+        <span class="opt-head"><span class="opt-radio" aria-hidden="true"></span><b>2×</b></span>
+        <span class="hand-art sm fan" data-hand="3♠ 4♦ 5♣ 2♥ 7♠"></span>
+        <span class="opt-text">No bonus: a five-card 21 is an ordinary <span class="cjk">五龙</span>.</span>
+        <span class="opt-nums"><span>Edge <b class="num" data-edge>–</b></span></span>
+      </button>
+    </div>
+  </div>
+
+  <!-- All combinations -->
+  <div class="section">
+    <div class="sec-head">
+      <span class="eyebrow">Every combination</span>
+      <h3>All 12 rule sets, solved</h3>
+      <p class="small">Each row is a separate solve: both sides re-optimised. "Banker who knows your chart" is a banker who exploits the published chart exactly. Tap a row to switch to it.</p>
+    </div>
+    <div class="scroll"><table class="data" id="combos"></table></div>
   </div>
 
   <!-- The banker -->

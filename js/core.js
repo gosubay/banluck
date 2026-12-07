@@ -17,6 +17,10 @@
     maxCards: 5,
     bothBustPush: true,
     fiveCardBustMult: 2, // 1 = normal bust, 2 = a 5-card bust loses double (player only)
+    // Surrender on a two-card 15 (after Ban-Ban / Ban-Luck are settled):
+    // null = not allowed, 0 = bet returned, 0.5 = lose half the bet.
+    surrender15: null,
+    dragon21Bonus: true, // false = a five-card 21 is an ordinary 五龙 (2×), not 3×
     pay: Object.freeze({ banBan: 3, banLuck: 2, triple7: 7, dragon: 2, dragon21: 3 }),
   });
 
@@ -86,7 +90,7 @@
     } else if (s.n === 3 && s.sevens === 3) {
       tier = TIER.TRIPLE7; mult = rules.pay.triple7; label = '777';
     } else if (s.n === 5) {
-      if (v.total === 21) { tier = TIER.DRAGON21; mult = rules.pay.dragon21; label = 'Five Dragons 21'; }
+      if (v.total === 21 && rules.dragon21Bonus !== false) { tier = TIER.DRAGON21; mult = rules.pay.dragon21; label = 'Five Dragons 21'; }
       else { tier = TIER.DRAGON; mult = rules.pay.dragon; label = 'Five Dragons'; }
     }
     // A hand must stop when bust, at 5 cards, or on 777.
@@ -118,6 +122,21 @@
     const pr = pSpec ? rank[pSpec] : 0, dr = dSpec ? rank[dSpec] : 0;
     if (pr === dr) return 0;
     return pr > dr ? rules.pay[pSpec] : -rules.pay[dSpec];
+  }
+
+  /** True if the player may surrender this hand: a two-card 15 under the surrender rule. */
+  function canSurrender(cards, rules) {
+    rules = rules || DEFAULT_RULES;
+    if (rules.surrender15 == null || cards.length !== 2 || special2(cards)) return false;
+    return evaluate(cards, rules).total === 15;
+  }
+
+  /** Short id for a rule combination, e.g. "bust2", "bust1-sur", "bust2-surh-d2". */
+  function variantId(rules) {
+    const r = rules || DEFAULT_RULES;
+    return 'bust' + r.fiveCardBustMult +
+      (r.surrender15 == null ? '' : r.surrender15 === 0 ? '-sur' : '-surh') +
+      (r.dragon21Bonus === false ? '-d2' : '');
   }
 
   /** Chart key for a player/dealer decision: "<cards>|<total>|<s|h>". */
@@ -179,12 +198,14 @@
   // real choice exists: total >= min stand, < 5 cards, not finished).
   // A dealer policy is fn(cards, playerCardCount) -> probability of hitting.
 
-  function chartPolicy(chart) {
-    // chart: { key: hitProbability }
-    return (cards) => {
+  function chartPolicy(chart, surChart) {
+    // chart: { key: hitProbability }; surChart (optional): { key: surrenderProbability }
+    const f = (cards) => {
       const p = chart[stateKey(cards)];
       return p === undefined ? 0 : p;
     };
+    if (surChart) f.surrender = (cards) => surChart[stateKey(cards)] || 0;
+    return f;
   }
   function dealerChartPolicy(chart) {
     // chart: { "<np>": { key: hitProbability } }
@@ -211,6 +232,11 @@
     const pSpec = special2(player), dSpec = special2(dealer);
     const sp = settleSpecials(pSpec, dSpec, rules);
     if (sp !== null) return { result: sp, player, dealer, pSpec, dSpec, pEval: null, dEval: null };
+    if (playerPolicy.surrender && canSurrender(player, rules)) {
+      const q = playerPolicy.surrender(player);
+      if (q >= 1 || (q > 0 && rand() < q))
+        return { result: rules.surrender15 ? -rules.surrender15 : 0, player, dealer, pSpec, dSpec, pEval: null, dEval: null, surrendered: true };
+    }
 
     let pe = evaluate(player, rules);
     while (!pe.terminal) {
@@ -250,6 +276,7 @@
       sum += h.result; sumSq += h.result * h.result;
       if (h.result > 0) win++; else if (h.result < 0) loss++; else push++;
       if (opts.tally) {
+        if (h.surrendered) bump('player surrender');
         if (h.pSpec) bump('player ' + h.pSpec);
         if (h.dSpec) bump('dealer ' + h.dSpec);
         if (h.pEval) {
@@ -267,7 +294,7 @@
 
   return {
     DEFAULT_RULES, rulesWith, TIER, valueFrom, summarize, special2, evaluate, settle,
-    settleSpecials, stateKey, rng, newDeck, Shoe, chartPolicy, dealerChartPolicy,
+    settleSpecials, canSurrender, variantId, stateKey, rng, newDeck, Shoe, chartPolicy, dealerChartPolicy,
     standOnMin, playHand, simulate,
   };
 });

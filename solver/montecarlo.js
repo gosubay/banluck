@@ -4,7 +4,7 @@
  * playing the solved (optimal) banker strategy. Results should match the exact
  * solver within ~2 standard errors.
  *
- * Usage: node solver/montecarlo.js [--hands 20000000] [--in data/solution.json]
+ * Usage: node solver/montecarlo.js [--hands 10000000] [--baseline-hands 4000000] [--in data/solution.json]
  * Writes data/montecarlo.json. Uses one worker thread per CPU core.
  */
 'use strict';
@@ -15,10 +15,10 @@ const { Worker, isMainThread, parentPort, workerData } = require('worker_threads
 const C = require('../js/core.js');
 
 if (!isMainThread) {
-  const { rules, playerChart, dealerChart, hands, seed } = workerData;
+  const { rules, playerChart, surChart, dealerChart, hands, seed } = workerData;
   const res = C.simulate({
     rules, hands, seed, tally: true,
-    playerPolicy: C.chartPolicy(playerChart),
+    playerPolicy: C.chartPolicy(playerChart, surChart),
     dealerPolicy: dealerChart ? C.dealerChartPolicy(dealerChart) : C.standOnMin,
   });
   parentPort.postMessage(res);
@@ -27,8 +27,8 @@ if (!isMainThread) {
 
 const args = process.argv.slice(2);
 const argVal = (k, d) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : d; };
-const HANDS = +argVal('--hands', 20000000);
-const BASE_HANDS = +argVal('--baseline-hands', 20000000);
+const HANDS = +argVal('--hands', 10000000);
+const BASE_HANDS = +argVal('--baseline-hands', 4000000);
 const IN = argVal('--in', path.join(__dirname, '..', 'data', 'solution.json'));
 const OUT = argVal('--out', path.join(__dirname, '..', 'data', 'montecarlo.json'));
 const sol = JSON.parse(fs.readFileSync(IN, 'utf8'));
@@ -61,7 +61,7 @@ function runParallel(job, hands, seedBase) {
     const runs = [];
     const add = async (id, label, playerChart, dealer, exact, hands) => {
       const t0 = Date.now();
-      const mc = await runParallel({ rules, playerChart, dealerChart: dealer }, hands, seed++);
+      const mc = await runParallel({ rules, playerChart, surChart: v.smart.surChart, dealerChart: dealer }, hands, seed++);
       const z = (mc.mean - exact) / mc.se;
       runs.push({ id, label, exact, ...mc, z, seconds: (Date.now() - t0) / 1000 });
       console.log(`${vid} ${label.padEnd(48)} MC ${mc.mean.toFixed(5)} ± ${mc.se.toFixed(5)}  exact ${exact.toFixed(5)}  z=${z.toFixed(2)}  (${((Date.now() - t0) / 1000).toFixed(1)}s)`);

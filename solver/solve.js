@@ -10,7 +10,12 @@
  *    zero-sum imperfect-information game; we solve it with CFR+ and report
  *    exploitability.
  *
- * Usage: node solver/solve.js [--iters 400] [--out data/solution.json]
+ * Rule switches solved (every combination, 12 in all):
+ *   five-card bust loses 1x / 2x
+ *   surrender on a two-card 15: off / bet returned / lose half
+ *   五龙 21 pays 3x / 2x (same as any 五龙)
+ *
+ * Usage: node solver/solve.js [--iters 400] [--jobs 4] [--only bust2-sur] [--out data/solution.json]
  */
 'use strict';
 const fs = require('fs');
@@ -22,9 +27,21 @@ const argVal = (k, d) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1
 const MAX_ITERS = +argVal('--iters', 400);
 const TARGET_GAP = +argVal('--gap', 2e-5);
 const OUT = argVal('--out', path.join(__dirname, '..', 'data', 'solution.json'));
+const JOBS = +argVal('--jobs', require('os').cpus().length);
+const ONLY = argVal('--only', null);
 
 const CNT = [4, 4, 4, 4, 4, 4, 4, 4, 4, 16]; // rank index 0 = Ace ... 9 = ten-value
-const DECK = 52;
+let DECK = 52;
+/**
+ * Use a depleted deck (for card-counting studies): cnt[r] cards of each rank,
+ * at most the full deck. Hand compositions are enumerated from the full deck,
+ * so every table stays valid; impossible hands just get zero weight.
+ * Call buildTables again after changing the deck.
+ */
+function setDeck(cnt) {
+  for (let r = 0; r < 10; r++) CNT[r] = cnt[r];
+  DECK = CNT.reduce((a, b) => a + b, 0);
+}
 
 // ---- Enumerate every hand composition of 2..5 cards ------------------------
 const comps = [];
@@ -87,7 +104,10 @@ function pseq(p, d) {
   let num = 1;
   for (let r = 0; r < 10; r++) {
     const k = CNTS[d * 10 + r];
-    if (k) num *= FALL[CNT[r] - (p >= 0 ? CNTS[p * 10 + r] : 0)][k];
+    if (!k) continue;
+    const a = CNT[r] - (p >= 0 ? CNTS[p * 10 + r] : 0);
+    if (a < k) return 0;
+    num *= FALL[a][k];
   }
   return num / FALL[rem][n];
 }
@@ -99,6 +119,7 @@ function pcomp2(p, d) {
     const k = CNTS[d * 10 + r];
     if (!k) continue;
     const a = CNT[r] - (p >= 0 ? CNTS[p * 10 + r] : 0);
+    if (a < k) return 0;
     num *= k === 1 ? a : choose2(a);
   }
   return num / choose2(rem);
@@ -108,10 +129,15 @@ function pcomp2(p, d) {
 function buildTables(rules) {
   const EV = comps.map((c) => C.evaluate(cardsOf(c.cnt), rules));
   const TERM = new Uint8Array(NC), FORCED_P = new Uint8Array(NC), FORCED_D = new Uint8Array(NC);
+  // SURR: two-card 15s the player may surrender. These are forced hits otherwise,
+  // so sigmaP[p] is free to hold the surrender probability for them.
+  const SURR = new Uint8Array(NC);
   for (let i = 0; i < NC; i++) {
     TERM[i] = EV[i].terminal ? 1 : 0;
     FORCED_P[i] = !EV[i].terminal && EV[i].total < rules.playerMinStand ? 1 : 0;
     FORCED_D[i] = !EV[i].terminal && EV[i].total < rules.dealerMinStand ? 1 : 0;
+    SURR[i] = C.canSurrender(cardsOf(comps[i].cnt), rules) ? 1 : 0;
+    if (SURR[i] && !FORCED_P[i]) throw new Error('surrender hand is not a forced hit');
   }
   // payoff[np][pos(P) * NC + D], -128 = impossible combination
   const PAY = [null, null];
@@ -122,7 +148,10 @@ function buildTables(rules) {
     });
     PAY.push(arr);
   }
-  return { rules, EV, TERM, FORCED_P, FORCED_D, PAY };
+  // NSP[p]: chance the banker has no 2-card special, given the player holds p.
+  const NSP = new Float64Array(NC);
+  for (let p = 0; p < NC; p++) for (const d of D2NS) if (feasible(p, d)) NSP[p] += pcomp2(p, d);
+  return { rules, EV, TERM, FORCED_P, FORCED_D, SURR, NSP, PAY };
 }
 
 // ---- Dealer pass ----------------------------------------------------------
@@ -187,7 +216,7 @@ function dealerPass(T, np, sigmaD, reachStop, br) {
  * player's future draws may be taken from the deck minus P first.
  */
 function playerPass(T, Vs, sigmaP, br) {
-  const U = new Float64Array(NC), UH = new Float64Array(NC), US = new Float64Array(NC);
+  const U = new Float64Array(NC), UH = new Float64Array(NC), US = new Float64Array(NC), UR = new Float64Array(NC);
   for (let s = 5; s >= 2; s--) {
     for (const p of bySize[s]) {
       if (s === 2 && SPEC[p]) continue;
@@ -208,13 +237,22 @@ function playerPass(T, Vs, sigmaP, br) {
       }
       h /= rem;
       UH[p] = h;
+      if (T.SURR[p]) {
+        // surrender (lose rules.surrender15, only reached when the banker had no special) or hit
+        const sv = -T.rules.surrender15 * T.NSP[p];
+        UR[p] = sv;
+        let r = sigmaP[p];
+        if (br) { r = sv > h ? 1 : 0; sigmaP[p] = r; }
+        U[p] = r * sv + (1 - r) * h;
+        continue;
+      }
       if (T.FORCED_P[p]) { U[p] = h; continue; }
       let sg = sigmaP[p];
       if (br) { sg = h > st ? 1 : 0; sigmaP[p] = sg; }
       U[p] = sg * h + (1 - sg) * st;
     }
   }
-  return { U, UH, US };
+  return { U, UH, US, UR };
 }
 
 /** Whole-game expected value per hand for the player. */
@@ -242,11 +280,12 @@ function playerReach(T, sigmaP) {
     if (!rp) continue;
     const h = T.TERM[p] ? 0 : T.FORCED_P[p] ? 1 : sigmaP[p];
     stop[p] = rp * (1 - h);
-    if (h > 0) {
+    const go = h * (T.SURR[p] ? 1 - sigmaP[p] : 1); // a surrendered hand never draws
+    if (go > 0) {
       const rem = DECK - s;
       for (let r = 0; r < 10; r++) {
         const avail = CNT[r] - CNTS[p * 10 + r];
-        if (avail > 0) reach[CHILD[p * 10 + r]] += rp * h * avail / rem;
+        if (avail > 0) reach[CHILD[p * 10 + r]] += rp * go * avail / rem;
       }
     }
   }
@@ -272,6 +311,7 @@ function dealerReach(T, sigmaD, np) {
 }
 
 const isPDecision = (T, p) => !(SIZE[p] === 2 && SPEC[p]) && !T.TERM[p] && !T.FORCED_P[p];
+const isSDecision = (T, p) => T.SURR[p] === 1;
 const isDDecision = (T, d) => !(SIZE[d] === 2 && SPEC[d]) && !T.TERM[d] && !T.FORCED_D[d];
 
 function allDealerPasses(T, sigmaD, reachStop, br) {
@@ -335,6 +375,21 @@ function playerChart(T, sigmaP, pp) {
   }
   return out;
 }
+/** Surrender cells (two-card 15s): surrender probability and EVs per bet, banker had no special. */
+function surrenderChart(T, sigmaP, pp) {
+  const agg = {};
+  for (let p = 0; p < NC; p++) {
+    if (!isSDecision(T, p)) continue;
+    const w = pcomp2(-1, p) * T.NSP[p], ns = T.NSP[p];
+    const a = agg[KEY[p]] || (agg[KEY[p]] = { w: 0, sur: 0, surEV: 0, hitEV: 0 });
+    a.w += w; a.sur += w * sigmaP[p]; a.surEV += w * pp.UR[p] / ns; a.hitEV += w * pp.UH[p] / ns;
+  }
+  const out = {};
+  for (const [k, a] of Object.entries(agg)) {
+    out[k] = { sur: +(a.sur / a.w).toFixed(4), surEV: +(a.surEV / a.w).toFixed(4), hitEV: +(a.hitEV / a.w).toFixed(4), margin: +((a.hitEV - a.surEV) / a.w).toFixed(4) };
+  }
+  return out;
+}
 function dealerChart(T, sigmaD) {
   const out = {};
   for (let np = 2; np <= 5; np++) {
@@ -377,10 +432,13 @@ function dealerChartEV(T, sigmaP, sigmaD) {
   }
   return out;
 }
-/** Expand a key-level chart back into per-composition sigmas. */
-const sigmaFromPlayerChart = (T, chart) => {
+/** Expand a key-level chart (and surrender chart) back into per-composition sigmas. */
+const sigmaFromPlayerChart = (T, chart, sur) => {
   const s = new Float64Array(NC);
-  for (let p = 0; p < NC; p++) if (isPDecision(T, p)) s[p] = chart[KEY[p]] ?? 0;
+  for (let p = 0; p < NC; p++) {
+    if (isPDecision(T, p)) s[p] = chart[KEY[p]] ?? 0;
+    else if (isSDecision(T, p)) s[p] = (sur && sur[KEY[p]]) || 0;
+  }
   return s;
 };
 const sigmaFromDealerChart = (T, chart) => {
@@ -423,6 +481,15 @@ function solveSmart(T, log) {
       const { Vs } = allDealerPasses(T, sigmaD, null, false);
       const pp = playerPass(T, Vs, sigmaP, false);
       for (let p = 0; p < NC; p++) {
+        if (isSDecision(T, p)) {
+          // two actions: surrender (rPH slot) or hit on (rPS slot)
+          const v = sigmaP[p] * pp.UR[p] + (1 - sigmaP[p]) * pp.UH[p];
+          avgPN[p] += t * reach[p] * sigmaP[p]; avgPD[p] += t * reach[p];
+          rPH[p] = Math.max(0, rPH[p] + pp.UR[p] - v);
+          rPS[p] = Math.max(0, rPS[p] + pp.UH[p] - v);
+          sigmaP[p] = rm(rPH[p], rPS[p]);
+          continue;
+        }
         if (!isPDecision(T, p)) continue;
         const v = sigmaP[p] * pp.UH[p] + (1 - sigmaP[p]) * pp.US[p];
         avgPN[p] += t * reach[p] * sigmaP[p]; avgPD[p] += t * reach[p];
@@ -464,55 +531,69 @@ function solveSmart(T, log) {
 }
 
 // ---- Main -----------------------------------------------------------------
-function solveVariant(fiveCardBustMult) {
-  const rules = C.rulesWith({ fiveCardBustMult });
+/** Every rule combination the site offers. */
+function allRuleSets() {
+  const out = [];
+  for (const fiveCardBustMult of [1, 2])
+    for (const surrender15 of [null, 0, 0.5])
+      for (const dragon21Bonus of [true, false])
+        out.push(C.rulesWith({ fiveCardBustMult, surrender15, dragon21Bonus }));
+  return out;
+}
+const describe = (r) => `5-card bust ${r.fiveCardBustMult}x, surrender 15 ${r.surrender15 == null ? 'off' : r.surrender15 === 0 ? 'bet back' : 'lose half'}, 五龙 21 ${r.dragon21Bonus ? '3x' : '2x'}`;
+
+function solveVariant(rules) {
   const t0 = Date.now();
-  const log = (m) => console.log(m);
-  log(`\n=== Variant: 5-card bust loses ${fiveCardBustMult}x ===`);
+  const id = C.variantId(rules);
+  const log = (m) => console.log(`[${id}] ${m}`);
+  log(describe(rules));
   const T = buildTables(rules);
   log(`tables built (${NC} compositions) in ${Date.now() - t0} ms`);
   const baselines = baselineCharts(T);
-  const result = { rules, fixed: {}, smart: {} };
+  const result = { id, rules, fixed: {}, smart: {} };
 
   // Fixed dealer
   const fixedD = new Float64Array(6 * NC); // all zero: stand on 16+
   const brF = playerBR(T, fixedD);
   const chartF = playerChart(T, brF.sigmaP, brF.pp);
   const pureF = pureOf(chartF);
-  const pureFEval = evaluatePair(T, sigmaFromPlayerChart(T, pureF), fixedD).ev;
+  const surF = Object.fromEntries(Object.entries(surrenderChart(T, brF.sigmaP, brF.pp)).map(([k, v]) => [k, v.sur >= 0.5 ? 1 : 0]));
+  const pureFEval = evaluatePair(T, sigmaFromPlayerChart(T, pureF, surF), fixedD).ev;
   log(`fixed dealer: optimal EV ${brF.ev.toFixed(6)}  chart EV ${pureFEval.toFixed(6)}  (${Date.now() - t0} ms)`);
-  result.fixed = { optimalEV: brF.ev, chartEV: pureFEval, chart: chartF, pureChart: pureF, baselines: {} };
-  for (const [id, b] of Object.entries(baselines))
-    result.fixed.baselines[id] = { name: b.name, ev: evaluatePair(T, sigmaFromPlayerChart(T, b.chart), fixedD).ev };
+  result.fixed = { optimalEV: brF.ev, chartEV: pureFEval, chart: chartF, pureChart: pureF, surChart: surF, baselines: {} };
+  for (const [bid, b] of Object.entries(baselines))
+    result.fixed.baselines[bid] = { name: b.name, ev: evaluatePair(T, sigmaFromPlayerChart(T, b.chart, surF), fixedD).ev };
 
   // Smart dealer
   log('smart dealer: CFR+ ...');
   const sm = solveSmart(T, log);
   const ppEq = playerPass(T, allDealerPasses(T, sm.sigmaD, null, false).Vs, sm.sigmaP, false);
   const chartS = playerChart(T, sm.sigmaP, ppEq);
+  const surS = surrenderChart(T, sm.sigmaP, ppEq);
   const dChartS = dealerChart(T, sm.sigmaD);
   const dEV = dealerChartEV(T, sm.sigmaP, sm.sigmaD);
   const pureS = pureOf(chartS);
+  const pureSur = Object.fromEntries(Object.entries(surS).map(([k, v]) => [k, v.sur >= 0.5 ? 1 : 0]));
   const keyDealer = sigmaFromDealerChart(T, dChartS);
-  const pureSigma = sigmaFromPlayerChart(T, pureS);
+  const pureSigma = sigmaFromPlayerChart(T, pureS, pureSur);
   const pureVsEq = evaluatePair(T, pureSigma, keyDealer).ev;
   const pureVsBR = dealerBR(T, pureSigma).ev;
-  const fixedChartVsSmartBR = dealerBR(T, sigmaFromPlayerChart(T, pureF)).ev;
-  const fixedChartVsEq = evaluatePair(T, sigmaFromPlayerChart(T, pureF), keyDealer).ev;
+  const fixedChartVsSmartBR = dealerBR(T, sigmaFromPlayerChart(T, pureF, surF)).ev;
+  const fixedChartVsEq = evaluatePair(T, sigmaFromPlayerChart(T, pureF, surF), keyDealer).ev;
   const eqVsFixedDealer = evaluatePair(T, pureSigma, fixedD).ev;
-  // dealer's equilibrium chart vs the naive "stand on 16+" player
   log(`smart dealer: game value ${sm.value.toFixed(6)} (gap ${sm.gap.toExponential(2)} after ${sm.iters} iters)`);
   log(`  pure chart vs eq dealer ${pureVsEq.toFixed(6)}, vs dealer best response ${pureVsBR.toFixed(6)}`);
   result.smart = {
     value: sm.value, bounds: sm.bounds, exploitability: sm.gap, iters: sm.iters, history: sm.history,
-    chart: chartS, pureChart: pureS, dealerChart: dChartS, dealerEV: dEV,
+    chart: chartS, pureChart: pureS, surrender: surS, surChart: pureSur, dealerChart: dChartS, dealerEV: dEV,
     pureChartVsEqDealer: pureVsEq, pureChartVsDealerBR: pureVsBR, pureChartVsFixedDealer: eqVsFixedDealer,
     fixedChartVsEqDealer: fixedChartVsEq, fixedChartVsDealerBR: fixedChartVsSmartBR,
     baselines: {},
   };
-  for (const [id, b] of Object.entries(baselines)) {
-    const s = sigmaFromPlayerChart(T, b.chart);
-    result.smart.baselines[id] = { name: b.name, evVsEq: evaluatePair(T, s, keyDealer).ev, evVsBR: dealerBR(T, s).ev };
+  // Baseline habits change only hit/stand; they surrender the same way as the chart.
+  for (const [bid, b] of Object.entries(baselines)) {
+    const s = sigmaFromPlayerChart(T, b.chart, pureSur);
+    result.smart.baselines[bid] = { name: b.name, evVsEq: evaluatePair(T, s, keyDealer).ev, evVsBR: dealerBR(T, s).ev };
   }
   result.baselineCharts = Object.fromEntries(Object.entries(baselines).map(([k, b]) => [k, b.chart]));
   result.seconds = (Date.now() - t0) / 1000;
@@ -520,16 +601,42 @@ function solveVariant(fiveCardBustMult) {
 }
 
 if (require.main === module) {
-  const out = { generated: new Date().toISOString(), compositions: NC, variants: {} };
-  for (const m of [1, 2]) out.variants['bust' + m] = solveVariant(m);
-  fs.mkdirSync(path.dirname(OUT), { recursive: true });
-  fs.writeFileSync(OUT, JSON.stringify(out, null, 1));
-  console.log('\nwrote', OUT);
+  const { execFile } = require('child_process');
+  const sets = allRuleSets();
+  if (ONLY) {
+    // child mode: solve one rule set and write it as JSON
+    const r = sets.find((x) => C.variantId(x) === ONLY);
+    if (!r) throw new Error('unknown variant ' + ONLY);
+    fs.mkdirSync(path.dirname(OUT), { recursive: true });
+    fs.writeFileSync(OUT, JSON.stringify(solveVariant(r)));
+    return;
+  }
+  // Solve every rule set, JOBS at a time, each in its own process.
+  const tmp = fs.mkdtempSync(path.join(require('os').tmpdir(), 'banluck-'));
+  const queue = sets.map((r) => C.variantId(r));
+  const runOne = (id) => new Promise((resolve, reject) => {
+    const f = path.join(tmp, id + '.json');
+    const child = execFile(process.execPath, [__filename, '--only', id, '--out', f, '--iters', String(MAX_ITERS), '--gap', String(TARGET_GAP)], { maxBuffer: 1 << 26 }, (err) => (err ? reject(err) : resolve(JSON.parse(fs.readFileSync(f, 'utf8')))));
+    child.stdout.on('data', (d) => process.stdout.write(d));
+    child.stderr.on('data', (d) => process.stderr.write(d));
+  });
+  (async () => {
+    const results = {};
+    const worker = async () => { while (queue.length) { const id = queue.shift(); results[id] = await runOne(id); } };
+    await Promise.all(Array.from({ length: Math.max(1, JOBS) }, worker));
+    const out = { generated: new Date().toISOString(), compositions: NC, variants: {} };
+    for (const r of sets) { const id = C.variantId(r); const { id: _, ...v } = results[id]; out.variants[id] = v; }
+    fs.mkdirSync(path.dirname(OUT), { recursive: true });
+    fs.writeFileSync(OUT, JSON.stringify(out, null, 1));
+    console.log('\n rules                                                       game value   chart vs optimal banker');
+    for (const r of sets) { const v = out.variants[C.variantId(r)].smart; console.log(` ${describe(r).padEnd(60)} ${(v.value * 100).toFixed(3).padStart(8)}%   ${(v.pureChartVsEqDealer * 100).toFixed(3).padStart(8)}%`); }
+    console.log('\nwrote', OUT);
+  })().catch((e) => { console.error(e); process.exit(1); });
 }
 
 // Exposed for solver/explain.js.
 module.exports = {
   NC, SIZE, CNTS, KEY, SPEC, D2NS, bySize, cardsOf, comps, feasible, pcomp2,
-  buildTables, playerPass, playerReach, allDealerPasses, evaluatePair, isPDecision,
-  sigmaFromPlayerChart, sigmaFromDealerChart,
+  buildTables, playerPass, playerReach, allDealerPasses, evaluatePair, isPDecision, isSDecision,
+  sigmaFromPlayerChart, sigmaFromDealerChart, allRuleSets, describe, setDeck,
 };

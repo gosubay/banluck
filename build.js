@@ -51,7 +51,8 @@ for (const [id, v] of Object.entries(sol.variants)) {
   data.variants[id] = {
     rules: v.rules,
     value: r4(s.value), exploitability: s.exploitability,
-    chart, pureChart: s.pureChart, hands: cells, why, bankerChart: s.dealerChart, bankerEV: s.dealerEV,
+    chart, pureChart: s.pureChart, surrender: s.surrender, surChart: s.surChart,
+    hands: cells, why, bankerChart: s.dealerChart, bankerEV: s.dealerEV,
     chartEV: r4(s.pureChartVsEqDealer), chartVsBR: r4(s.pureChartVsDealerBR),
     baselines: Object.fromEntries(Object.entries(s.baselines).map(([k, b]) => [k, { name: b.name, evVsEq: r4(b.evVsEq), evVsBR: r4(b.evVsBR) }])),
     baselineCharts: v.baselineCharts,

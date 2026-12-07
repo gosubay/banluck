@@ -25,7 +25,7 @@ const r6 = (x) => +x.toFixed(6);
 const out = { generated: new Date().toISOString(), variants: {} };
 for (const [vid, v] of Object.entries(sol.variants)) {
   const T = S.buildTables(v.rules);
-  const sigmaP = S.sigmaFromPlayerChart(T, v.smart.pureChart);
+  const sigmaP = S.sigmaFromPlayerChart(T, v.smart.pureChart, v.smart.surChart);
   const sigmaD = S.sigmaFromDealerChart(T, v.smart.dealerChart);
   const { pp } = S.evaluatePair(T, sigmaP, sigmaD);
   const { reach } = S.playerReach(T, sigmaP);

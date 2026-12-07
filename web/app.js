@@ -9,12 +9,20 @@
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
   // ---------------- settings ----------------
-  const S = { variant: 'bust2', coach: true };
+  // Three independent rule switches; together they pick one solved variant.
+  //   bust: '1' | '2'                 what a five-card bust costs the player
+  //   sur:  'off' | 'push' | 'half'   surrender a two-card 15: not allowed / bet back / lose half
+  //   d21:  '3' | '2'                 五龙 21 pays 3× or the plain 五龙 2×
+  const S = { bust: '2', sur: 'off', d21: '3', coach: true, variant: 'bust2' };
+  const idOf = (sw) => 'bust' + sw.bust + (sw.sur === 'push' ? '-sur' : sw.sur === 'half' ? '-surh' : '') + (sw.d21 === '2' ? '-d2' : '');
+  const syncVariant = () => { S.variant = idOf(S); if (!(S.variant in D.variants)) { Object.assign(S, { bust: '2', sur: 'off', d21: '3' }); S.variant = 'bust2'; } };
   try {
     const saved = JSON.parse(localStorage.getItem('banluck-lab') || '{}');
-    if (saved.variant in D.variants) S.variant = saved.variant;
+    if (saved.variant === 'bust1') S.bust = '1'; // older saves stored only the bust rule
+    for (const k of ['bust', 'sur', 'd21']) if (typeof saved[k] === 'string') S[k] = saved[k];
     if (typeof saved.coach === 'boolean') S.coach = saved.coach;
   } catch (e) { /* storage unavailable */ }
+  syncVariant();
   const save = () => { try { localStorage.setItem('banluck-lab', JSON.stringify(S)); } catch (e) { /* ignore */ } };
 
   const V = () => D.variants[S.variant];
@@ -22,18 +30,44 @@
   // Both sides play the solved equilibrium: the player follows the chart, the banker his chart.
   const playerChart = () => V().pureChart;
   const chartInfo = () => V().chart;
+  const surInfo = () => V().surrender || {};
+  const surChart = () => V().surChart || {};
   const dealerPolicy = () => C.dealerChartPolicy(V().bankerChart);
-  const bustLabel = () => (S.variant === 'bust2' ? 'five-card bust loses 2×' : 'five-card bust loses 1×');
+  const SUR_NAME = { off: 'no surrender', push: 'surrender 15 gets the bet back', half: 'surrender 15 loses half' };
+  const ruleParts = (r) => [
+    `five-card bust loses ${r.fiveCardBustMult}×`,
+    r.surrender15 == null ? null : r.surrender15 === 0 ? 'surrender 15 gets the bet back' : 'surrender 15 loses half',
+    r.dragon21Bonus === false ? '五龙 21 pays 2×' : null,
+  ].filter(Boolean);
+  const bustLabel = () => ruleParts(rules()).join(' · ');
+  const shortRules = (r) => [`bust ${r.fiveCardBustMult}×`, r.surrender15 == null ? 'no surrender' : r.surrender15 === 0 ? 'surrender: bet back' : 'surrender: lose half', `五龙 21 ${r.dragon21Bonus === false ? '2×' : '3×'}`].join(' · ');
 
-  // The header switch and the Settings option cards set the same choice.
+  // The header switches and the Settings option cards set the same choices.
   function bindSegs() {
-    $$('#seg-variant button, .opt').forEach((b) => b.addEventListener('click', () => {
-      S.variant = b.dataset.v;
-      save(); refreshAll();
+    $$('[data-k][data-v]').forEach((b) => b.addEventListener('click', () => {
+      S[b.dataset.k] = b.dataset.v;
+      syncVariant(); save(); refreshAll();
     }));
+    const pick = (e) => {
+      const tr = e.target.closest('tr[data-vid]');
+      if (!tr || (e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ')) return;
+      if (e.type === 'keydown') e.preventDefault();
+      const r = D.variants[tr.dataset.vid].rules;
+      S.bust = String(r.fiveCardBustMult); S.sur = r.surrender15 == null ? 'off' : r.surrender15 === 0 ? 'push' : 'half'; S.d21 = r.dragon21Bonus === false ? '2' : '3';
+      syncVariant(); save(); refreshAll();
+    };
+    $('#combos').addEventListener('click', pick);
+    $('#combos').addEventListener('keydown', pick);
   }
   function syncSegs() {
-    $$('#seg-variant button, .opt').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === S.variant)));
+    $$('[data-k][data-v]').forEach((b) => b.setAttribute('aria-pressed', String(S[b.dataset.k] === b.dataset.v)));
+    // option cards: the edge you would get by flipping just that switch
+    $$('[data-k][data-v] [data-edge]').forEach((el) => {
+      const b = el.closest('[data-k]'), v = D.variants[idOf(Object.assign({}, S, { [b.dataset.k]: b.dataset.v }))];
+      if (!v) return;
+      el.textContent = Math.abs(v.chartEV * 100).toFixed(2) + '% ' + (v.chartEV >= 0 ? 'player' : 'banker');
+      el.classList.toggle('neg', v.chartEV < 0); el.classList.toggle('pos', v.chartEV >= 0);
+    });
   }
 
   // ---------------- tabs ----------------
@@ -188,6 +222,9 @@
     const e = G.p.length ? C.evaluate(ranks(G.p), rules()) : null;
     $('#b-hit').disabled = !playing;
     $('#b-stand').disabled = !playing || (e && e.total < rules().playerMinStand);
+    const sb = $('#b-surrender');
+    sb.hidden = rules().surrender15 == null;
+    sb.disabled = !playing || !C.canSurrender(ranks(G.p), rules());
     $('#b-deal').disabled = G.phase === 'player' || G.phase === 'dealer';
     renderCoach();
   }
@@ -217,6 +254,16 @@
   }
 
   function recordDecision(action) {
+    if (C.canSurrender(ranks(G.p), rules())) {
+      // the only choice on a two-card 15 is surrender or hit
+      const key = C.stateKey(ranks(G.p)), info = surInfo()[key];
+      if (!info) return;
+      const ok = (surChart()[key] === 1) === (action === 'surrender');
+      G.stats.decisions++;
+      if (ok) G.stats.matches++; else G.stats.cost += Math.abs(info.margin);
+      G.decisions.push({ key, action, ok, margin: info.margin, mixed: false });
+      return;
+    }
     const e = C.evaluate(ranks(G.p), rules());
     if (e.terminal || e.total < rules().playerMinStand) return;
     const key = C.stateKey(ranks(G.p));
@@ -239,6 +286,12 @@
     renderHands();
   }
   function stand() { recordDecision('stand'); dealerTurn('You stand.'); }
+  function surrender() {
+    recordDecision('surrender');
+    const loss = rules().surrender15 || 0;
+    G.reveal = true;
+    finish(loss ? -loss : 0, loss ? 'You surrender your 15 and lose half your bet.' : 'You surrender your 15 and take your bet back.');
+  }
 
   function dealerTurn(lead) {
     G.phase = 'dealer';
@@ -291,7 +344,7 @@
     setMsg(`${badge}${dragon}<span>${esc(text)}</span>`);
     const wrong = G.decisions.filter((d) => !d.ok);
     $('#s-last').textContent = !G.decisions.length ? 'No real choices that hand: every move was forced.'
-      : wrong.length ? `Off-chart that hand: ${wrong.map((d) => `${d.action} on ${cellName(d.key)} (costs ${Math.abs(d.margin).toFixed(3)})`).join('; ')}.`
+      : wrong.length ? `Off-chart that hand: ${wrong.map((d) => `${d.action} on ${d.key.startsWith('2|15|') ? 'two-card 15' : cellName(d.key)} (costs ${Math.abs(d.margin).toFixed(3)})`).join('; ')}.`
         : 'Every decision that hand matched the chart.';
     renderHands();
     renderStats();
@@ -315,7 +368,13 @@
     }
     const r = ranks(G.p), e = C.evaluate(r, rules());
     let pill, line, detail, sug = null;
-    if (e.terminal || !chartInfo()[C.stateKey(r)] && e.total >= rules().playerMinStand) {
+    if (C.canSurrender(r, rules()) && surInfo()[C.stateKey(r)]) {
+      const key = C.stateKey(r), info = surInfo()[key], give = surChart()[key] === 1;
+      sug = give ? 'surrender' : 'hit';
+      pill = `<span class="pill ${give ? 'stand' : 'hit'}">${give ? 'Surrender' : 'Hit'}</span>`;
+      line = `Two-card ${e.soft ? 'A-4 (15)' : 'hard 15'}: you may surrender.`;
+      detail = `Surrendering is worth ${fmt(info.surEV)} units; hitting averages ${fmt(info.hitEV)}.`;
+    } else if (e.terminal || !chartInfo()[C.stateKey(r)] && e.total >= rules().playerMinStand) {
       pill = '<span class="pill forced">Done</span>'; line = 'Your hand is finished.'; detail = ''; sug = null;
     } else if (e.total < rules().playerMinStand) {
       pill = '<span class="pill forced">Must hit</span>'; line = `${e.total} is under 16.`;
@@ -336,12 +395,14 @@
     else { rec.innerHTML = pill + `<span>${esc(line)}</span>`; why.textContent = detail; }
     $('#b-hit').classList.toggle('suggest', sug === 'hit');
     $('#b-stand').classList.toggle('suggest', sug === 'stand');
+    $('#b-surrender').classList.toggle('suggest', sug === 'surrender');
   }
 
   function bindGame() {
     $('#b-deal').addEventListener('click', deal);
     $('#b-hit').addEventListener('click', hit);
     $('#b-stand').addEventListener('click', stand);
+    $('#b-surrender').addEventListener('click', surrender);
     $('#b-reset').addEventListener('click', () => { G.stats = freshStats(); renderStats(); $('#s-last').textContent = 'Stats reset.'; });
     const co = $('#coach-on');
     co.checked = S.coach;
@@ -350,6 +411,7 @@
       if ($('#play').hidden || e.target.closest('input,select,textarea')) return;
       if (e.key === 'h' && !$('#b-hit').disabled) hit();
       else if (e.key === 's' && !$('#b-stand').disabled) stand();
+      else if (e.key === 'r' && !$('#b-surrender').disabled && !$('#b-surrender').hidden) surrender();
       else if ((e.key === 'd' || e.key === 'Enter') && !$('#b-deal').disabled && document.activeElement.tagName !== 'BUTTON') deal();
     });
   }
@@ -359,7 +421,7 @@
   onmessage = function (e) {
     var C = self.BanluckCore, m = e.data;
     var shoe = new C.Shoe(C.rng(m.seed), m.rules.decks);
-    var pp = C.chartPolicy(m.playerChart);
+    var pp = C.chartPolicy(m.playerChart, m.surChart);
     var dp = C.dealerChartPolicy(m.dealerChart);
     var sum = 0, sq = 0, w = 0, l = 0, pu = 0, t = {}, i = 0;
     var chunk = Math.max(5000, Math.floor(m.hands / 120));
@@ -370,6 +432,7 @@
         var h = C.playHand(shoe, m.rules, pp, dp), r = h.result;
         sum += r; sq += r * r;
         if (r > 0) w++; else if (r < 0) l++; else pu++;
+        if (h.surrendered) bump('You: surrendered 15');
         if (h.pSpec) bump('You: ' + (h.pSpec === 'banBan' ? 'Ban-Ban' : 'Ban-Luck'));
         if (h.dSpec) bump('Banker: ' + (h.dSpec === 'banBan' ? 'Ban-Ban' : 'Ban-Luck'));
         if (h.pEval) {
@@ -429,7 +492,7 @@
         stopMc();
       }
     };
-    worker.postMessage({ rules: rules(), playerChart: strategyChart(id), dealerChart: V().bankerChart, hands, seed: (Math.random() * 2 ** 31) | 0 });
+    worker.postMessage({ rules: rules(), playerChart: strategyChart(id), surChart: surChart(), dealerChart: V().bankerChart, hands, seed: (Math.random() * 2 ** 31) | 0 });
   }
   function renderBreakdown(m) {
     const rows = [['Hands won', m.win], ['Hands lost', m.loss], ['Pushes', m.push]];
@@ -507,7 +570,7 @@
     if (!mc) { $('#mc-offline').innerHTML = '<tbody><tr><td>No offline results bundled.</td></tr></tbody>'; return; }
     let html = '<thead><tr><th>Rules</th><th>Matchup</th><th class="n">Hands</th><th class="n">Simulated</th><th class="n">Exact</th><th class="n">z</th></tr></thead><tbody>';
     for (const [vid, runs] of Object.entries(mc.variants)) for (const r of runs) {
-      html += `<tr><td>${vid === 'bust2' ? '5-card bust 2×' : '5-card bust 1×'}</td><td>${esc(r.label)}</td><td class="n">${(r.hands / 1e6).toFixed(0)}M</td>` +
+      html += `<tr${vid === S.variant ? ' class="cur"' : ''}><td>${esc(shortRules(D.variants[vid].rules))}</td><td>${esc(r.label)}</td><td class="n">${(r.hands / 1e6).toFixed(0)}M</td>` +
         `<td class="n">${fmt(r.mean, 4)} ± ${r.se.toFixed(4)}</td><td class="n">${fmt(r.exact, 4)}</td><td class="n">${r.z.toFixed(2)}</td></tr>`;
     }
     $('#mc-offline').innerHTML = html + '</tbody>';
@@ -530,14 +593,26 @@
     $('#chart-title').textContent = `Basic strategy (${bustLabel()})`;
 
     let html = '<thead><tr><th></th><th>2 cards</th><th>3 cards</th><th>4 cards</th></tr></thead><tbody>';
+    const sur = surInfo(), surP = surChart(), mustHit = '<td><div class="cell forced">Must hit</div></td>';
+    const surCell = (k) => {
+      const x = sur[k];
+      if (!x) return mustHit;
+      const give = surP[k] === 1, strong = Math.abs(x.margin) >= 0.1;
+      const title = `Two-card ${k.endsWith('s') ? 'A-4' : 'hard 15'}: ${give ? 'surrender' : 'hit'}. Surrender ${fmt(x.surEV)}, hit ${fmt(x.hitEV)} units per hand.`;
+      return `<td><div class="cell ${give ? 'S' : 'H'}${strong ? ' strong' : ''}" title="${esc(title)}">${give ? 'Surrender' : 'Hit'}<span class="evs"><span${give ? ' class="b"' : ''}>R ${fmt(x.surEV, 2)}</span><span${give ? '' : ' class="b"'}>H ${fmt(x.hitEV, 2)}</span></span></div></td>`;
+    };
     html += '<tr class="group"><th colspan="4">Hard hands: no Ace, or every Ace counted as 1</th></tr>';
-    html += `<tr><th class="rowh">15 or less</th>${[2, 3, 4].map(() => '<td><div class="cell forced">Must hit</div></td>').join('')}</tr>`;
+    if (sur['2|15|h']) {
+      html += `<tr><th class="rowh">15<small>may surrender on two cards</small></th>${surCell('2|15|h')}${mustHit}${mustHit}</tr>`;
+      html += `<tr><th class="rowh">14 or less</th>${mustHit}${mustHit}${mustHit}</tr>`;
+    } else html += `<tr><th class="rowh">15 or less</th>${mustHit}${mustHit}${mustHit}</tr>`;
     for (let t = 16; t <= 21; t++) {
       html += `<tr><th class="rowh">${t}</th>`;
       for (const n of [2, 3, 4]) { const k = `${n}|${t}|h`; html += cellHtml(info[k], pure[k], n, t, 'h'); }
       html += '</tr>';
     }
     html += '<tr class="group"><th colspan="4">Ace counted high: 11 on two cards, 10 on three</th></tr>';
+    if (sur['2|15|s']) html += `<tr><th class="rowh">15<small>A + 4 on two cards</small></th>${surCell('2|15|s')}${mustHit}<td><div class="cell na">—</div></td></tr>`;
     for (let t = 16; t <= 21; t++) {
       const sub = t <= 20 ? `A + ${t - 11} on two cards` : 'three cards only';
       html += `<tr><th class="rowh">${t}<small>${sub}</small></th>`;
@@ -611,8 +686,14 @@
       $('#edge-wlp').setAttribute('aria-label', `You win ${w.toFixed(1)}% of hands, push ${pu.toFixed(1)}%, lose ${l.toFixed(1)}%.`);
       $('#edge-wlp-key').innerHTML = `<li><i class="seg-win"></i>You win <span class="mono">${w.toFixed(1)}%</span></li><li><i class="seg-push"></i>Push <span class="mono">${pu.toFixed(1)}%</span></li><li><i class="seg-lose"></i>You lose <span class="mono">${l.toFixed(1)}%</span></li>`;
     }
-    const oid = S.variant === 'bust2' ? 'bust1' : 'bust2', o = D.variants[oid];
-    $('#edge-other').textContent = `Hands won and lost from ${(run ? run.hands / 1e6 : 20).toFixed(0)} million simulated hands. Bonus multiples sit on top of these counts. With the other rule (five-card bust ${oid === 'bust2' ? '2×' : '1×'}), the edge is ${edgeText(o.chartEV)} for the ${o.chartEV >= 0 ? 'player' : 'banker'}.`;
+    const flip = (k, v, label) => { const o = D.variants[idOf(Object.assign({}, S, { [k]: v }))]; return o ? `${label}: ${edgeText(o.chartEV)} for the ${o.chartEV >= 0 ? 'player' : 'banker'}` : null; };
+    const others = [
+      flip('bust', S.bust === '2' ? '1' : '2', `five-card bust ${S.bust === '2' ? '1×' : '2×'}`),
+      ...['off', 'push', 'half'].filter((x) => x !== S.sur).map((x) => flip('sur', x, SUR_NAME[x])),
+      flip('d21', S.d21 === '3' ? '2' : '3', `五龙 21 pays ${S.d21 === '3' ? '2×' : '3×'}`),
+    ].filter(Boolean);
+    $('#edge-other').textContent = `Hands won and lost from ${(run ? run.hands / 1e6 : 20).toFixed(0)} million simulated hands. Bonus multiples sit on top of these counts. Flip one rule and the edge becomes: ${others.join('; ')}.`;
+    renderCombos();
 
     const cols = [['eq', 'Optimal banker'], ['br', 'Banker who knows your strategy']];
     let max = 0;
@@ -631,6 +712,22 @@
     $('#edge-table').innerHTML = html + '</tbody>';
     const copy = -v.baselines.standAtMin.evVsEq;
     $('#edge-bank').textContent = `Holding the bank? Read the table from the other side. Playing the banker's chart, you keep ${edgeText(copy)} of every bet from players who copy the banker. With four of them betting $10 each, that is about $${(copy * 40).toFixed(2)} a round. "Knows your strategy" is a banker who has watched you long enough to exploit your exact chart.`;
+  }
+
+  // Every rule combination, for the Settings tab.
+  function renderCombos() {
+    const ids = Object.keys(D.variants);
+    let html = '<thead><tr><th>Five-card bust</th><th>Surrender 15</th><th>五龙 21</th><th class="n">Edge, both optimal</th><th class="n">Banker who knows your chart</th><th>Chart changes vs the base rules</th></tr></thead><tbody>';
+    for (const id of ids) {
+      const v = D.variants[id], r = v.rules, x = v.chartEV, y = v.chartVsBR;
+      const base = D.variants['bust' + r.fiveCardBustMult], diff = [];
+      for (const k of Object.keys(v.pureChart)) if (base.pureChart[k] !== undefined && base.pureChart[k] !== v.pureChart[k]) { const [n, t, so] = k.split('|'); diff.push(`${v.pureChart[k] ? 'hit' : 'stand'} ${n}-card ${so === 's' ? 'Ace-high ' : 'hard '}${t}`); }
+      for (const [k, q] of Object.entries(v.surChart || {})) if (q === 1) diff.push(`surrender ${k.endsWith('s') ? 'A-4' : 'hard 15'}`);
+      html += `<tr data-vid="${id}" class="${id === S.variant ? 'cur' : ''}" tabindex="0"><td>${r.fiveCardBustMult}×</td><td>${r.surrender15 == null ? 'Not allowed' : r.surrender15 === 0 ? 'Bet back' : 'Lose half'}</td><td>${r.dragon21Bonus === false ? '2×' : '3×'}</td>` +
+        `<td class="n ${x >= 0 ? 'pos' : 'neg'}">${edgeText(x)} <small>${x >= 0 ? 'player' : 'banker'}</small></td><td class="n ${y >= 0 ? 'pos' : 'neg'}">${edgeText(y)} <small>${y >= 0 ? 'player' : 'banker'}</small></td>` +
+        `<td class="small">${diff.length ? esc(diff.join(', ')) : 'none'}</td></tr>`;
+    }
+    $('#combos').innerHTML = html + '</tbody>';
   }
 
   // ---------------- EV bars (why tab) and EV dumbbell (chart tab) ----------------
@@ -844,15 +941,15 @@ ${window.EXACT_SRC}
       const base = 4 * (21 - t);
       out.push(`<b>If you hit</b>, ${pc1(a.bust)} of the cards bust you: on average only ${a.safe.toFixed(1)} of the ${unseen} unseen cards keep you alive` +
         (n > 2 && t >= 12 ? ` (a two-card ${t} has ${base}). That is card removal: the small cards that built your hand are no longer in the deck.` : '.') +
-        (n === 4 ? ` But every card that doesn't bust you makes 五龙, paid 2× (3× on 21), so ${pc1(a.win)} of hits win.` : '') +
-        (n === 4 && S.variant === 'bust2' ? ' A bust on the fifth card costs you 2×.' : ''));
+        (n === 4 ? ` But every card that doesn't bust you makes 五龙, paid 2×${rules().dragon21Bonus === false ? '' : ' (3× on 21)'}, so ${pc1(a.win)} of hits win.` : '') +
+        (n === 4 && rules().fiveCardBustMult === 2 ? ' A bust on the fifth card costs you 2×.' : ''));
     } else if (n === 2) {
       out.push('<b>The third card can\'t bust you.</b> The Ace drops from 11 to 10 or 1 to absorb it, so a hit is a free look at a better hand and a step towards 五龙.');
     } else {
       out.push('<b>The fourth card can\'t bust you.</b> The Ace drops from 10 to 1, so you land on (total − 9) plus the new card. From there you are one card from 五龙.');
     }
     if (info.hit > 0.1 && info.hit < 0.9) out.push(`The solver mixes here, hitting about ${Math.round(info.hit * 100)}% of the time, so the banker can't read you. Either choice costs almost nothing.`);
-    if (key === '4|17|h') out.push(S.variant === 'bust2' ? 'With the 1× rule a five-card bust costs only 1, and hitting becomes the better play.' : 'With the 2× rule a five-card bust costs 2, and standing becomes the better play.');
+    if (key === '4|17|h') out.push(rules().fiveCardBustMult === 2 ? 'With the 1× rule a five-card bust costs only 1, and hitting becomes the better play.' : 'With the 2× rule a five-card bust costs 2, and standing becomes the better play.');
     return out.map((x) => `<p>${x}</p>`).join('');
   }
 
@@ -1001,6 +1098,8 @@ ${window.EXACT_SRC}
     const v = V();
     const edge = v.chartEV;
     $('#rules-edge').textContent = `${edge >= 0 ? 'No house edge: the player keeps' : 'The banker keeps'} ${Math.abs(edge * 100).toFixed(1)}% per hand with both sides playing optimally (${bustLabel()}).`;
+    const sr = rules().surrender15;
+    $('#rules-choices').textContent = sr == null ? "That's all." : `Plus surrender on a two-card 15 (${sr === 0 ? 'bet back' : 'lose half'}).`;
     const tok = $('#rules-edge-tok');
     tok.textContent = pct(edge, 1);
     tok.className = 'tok ' + (edge >= 0 ? 'pos' : 'neg');
