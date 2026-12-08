@@ -32,25 +32,19 @@
     <div class="sec-head">
       <span class="eyebrow">Rule variant</span>
       <h3>Surrender on a two-card 15?</h3>
-      <p class="small">Some tables let a player who is dealt 15 on two cards fold before drawing. Ban-Ban and Ban-Luck are settled first, so you can only surrender once the banker has shown he has neither. Only two-card 15s qualify; A-4 counts as 15.</p>
+      <p class="small">Some tables let a player who is dealt 15 on two cards fold before drawing and take the bet back. Ban-Ban and Ban-Luck are settled first, so you can only surrender once the banker has shown he has neither. Only two-card 15s qualify; A-4 counts as 15.</p>
     </div>
-    <div class="opts three">
+    <div class="opts">
       <button type="button" class="opt" data-k="sur" data-v="off" aria-pressed="true">
-        <span class="opt-head"><span class="opt-radio" aria-hidden="true"></span><b>Not allowed</b></span>
+        <span class="opt-head"><span class="opt-radio" aria-hidden="true"></span><b>Off</b></span>
         <span class="hand-art sm" data-hand="7♠ 8♦"></span>
         <span class="opt-text">15 is under 16, so you must hit it.</span>
         <span class="opt-nums"><span>Edge <b class="num" data-edge>–</b></span></span>
       </button>
       <button type="button" class="opt" data-k="sur" data-v="push" aria-pressed="false">
-        <span class="opt-head"><span class="opt-radio" aria-hidden="true"></span><b>Bet back</b></span>
+        <span class="opt-head"><span class="opt-radio" aria-hidden="true"></span><b>On</b></span>
         <span class="hand-art sm" data-hand="7♠ 8♦"></span>
         <span class="opt-text">Surrender returns your whole bet. Hard 15 is worth about −0.34 if you hit, so always take it. Never surrender A-4: it can't bust on the next card.</span>
-        <span class="opt-nums"><span>Edge <b class="num" data-edge>–</b></span></span>
-      </button>
-      <button type="button" class="opt" data-k="sur" data-v="half" aria-pressed="false">
-        <span class="opt-head"><span class="opt-radio" aria-hidden="true"></span><b>Lose half</b></span>
-        <span class="hand-art sm" data-hand="7♠ 8♦"></span>
-        <span class="opt-text">Blackjack-style surrender: you give up half your bet. Hitting 15 loses less than half on average, so never use it. The numbers match "Not allowed".</span>
         <span class="opt-nums"><span>Edge <b class="num" data-edge>–</b></span></span>
       </button>
     </div>
@@ -83,7 +77,7 @@
   <div class="section">
     <div class="sec-head">
       <span class="eyebrow">Every combination</span>
-      <h3>All 12 rule sets, solved</h3>
+      <h3>All 8 rule sets, solved</h3>
       <p class="small">Each row is a separate solve: both sides re-optimised. "Banker who knows your chart" is a banker who exploits the published chart exactly. Tap a row to switch to it.</p>
     </div>
     <div class="scroll"><table class="data" id="combos"></table></div>

@@ -10,9 +10,9 @@
  *    zero-sum imperfect-information game; we solve it with CFR+ and report
  *    exploitability.
  *
- * Rule switches solved (every combination, 12 in all):
+ * Rule switches solved (every combination, 8 in all):
  *   five-card bust loses 1x / 2x
- *   surrender on a two-card 15: off / bet returned / lose half
+ *   surrender on a two-card 15: off / on (bet returned)
  *   五龙 21 pays 3x / 2x (same as any 五龙)
  *
  * Usage: node solver/solve.js [--iters 400] [--jobs 4] [--only bust2-sur] [--out data/solution.json]
@@ -535,12 +535,12 @@ function solveSmart(T, log) {
 function allRuleSets() {
   const out = [];
   for (const fiveCardBustMult of [1, 2])
-    for (const surrender15 of [null, 0, 0.5])
+    for (const surrender15 of [null, 0])
       for (const dragon21Bonus of [true, false])
         out.push(C.rulesWith({ fiveCardBustMult, surrender15, dragon21Bonus }));
   return out;
 }
-const describe = (r) => `5-card bust ${r.fiveCardBustMult}x, surrender 15 ${r.surrender15 == null ? 'off' : r.surrender15 === 0 ? 'bet back' : 'lose half'}, 五龙 21 ${r.dragon21Bonus ? '3x' : '2x'}`;
+const describe = (r) => `5-card bust ${r.fiveCardBustMult}x, surrender 15 ${r.surrender15 == null ? 'off' : r.surrender15 === 0 ? 'on' : 'lose half'}, 五龙 21 ${r.dragon21Bonus ? '3x' : '2x'}`;
 
 function solveVariant(rules) {
   const t0 = Date.now();

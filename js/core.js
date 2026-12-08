@@ -18,7 +18,7 @@
     bothBustPush: true,
     fiveCardBustMult: 2, // 1 = normal bust, 2 = a 5-card bust loses double (player only)
     // Surrender on a two-card 15 (after Ban-Ban / Ban-Luck are settled):
-    // null = not allowed, 0 = bet returned, 0.5 = lose half the bet.
+    // null = not allowed, 0 = bet returned (the engine also accepts 0.5 = lose half).
     surrender15: null,
     dragon21Bonus: true, // false = a five-card 21 is an ordinary 五龙 (2×), not 3×
     pay: Object.freeze({ banBan: 3, banLuck: 2, triple7: 7, dragon: 2, dragon21: 3 }),
