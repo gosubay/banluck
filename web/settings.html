@@ -1,6 +1,32 @@
   <div class="panel-intro">
     <h2>Settings</h2>
-    <p>Three house rules change the numbers on this site: what a five-card bust costs, whether you may surrender a two-card 15, and whether a five-card 21 pays extra. Pick the ones that match your table. The switches in the header do the same thing. Every combination is solved separately, banker included.</p>
+    <p>Four house rules change the numbers on this site: how many decks, what a five-card bust costs, whether you may surrender a two-card 15, and whether a five-card 21 pays extra. Pick the ones that match your table. The switches in the header do the same thing. Every combination is solved separately, banker included.</p>
+  </div>
+
+  <!-- Decks -->
+  <div class="section">
+    <div class="sec-head">
+      <span class="eyebrow">Rule variant</span>
+      <h3>How many decks?</h3>
+      <p class="small">Bigger tables shuffle two or three decks together. Every deck count is solved exactly, with card removal.</p>
+    </div>
+    <div class="opts three">
+      <button type="button" class="opt" data-k="decks" data-v="1" aria-pressed="true">
+        <span class="opt-head"><span class="opt-radio" aria-hidden="true"></span><b>1 deck</b><span class="tok">most home games</span></span>
+        <span class="opt-text">52 cards. Each card you see changes the odds the most, so counting is strongest here.</span>
+        <span class="opt-nums"><span>Edge <b class="num" data-edge>–</b></span></span>
+      </button>
+      <button type="button" class="opt" data-k="decks" data-v="2" aria-pressed="false">
+        <span class="opt-head"><span class="opt-radio" aria-hidden="true"></span><b>2 decks</b></span>
+        <span class="opt-text">104 cards. Five of a kind becomes possible; each card seen matters about half as much.</span>
+        <span class="opt-nums"><span>Edge <b class="num" data-edge>–</b></span></span>
+      </button>
+      <button type="button" class="opt" data-k="decks" data-v="3" aria-pressed="false">
+        <span class="opt-head"><span class="opt-radio" aria-hidden="true"></span><b>3 decks</b></span>
+        <span class="opt-text">156 cards. Closest to a casino shoe; counting is worth about a third of a single deck.</span>
+        <span class="opt-nums"><span>Edge <b class="num" data-edge>–</b></span></span>
+      </button>
+    </div>
   </div>
 
   <!-- Rule variant -->
@@ -24,7 +50,7 @@
         <span class="opt-nums"><span>Edge <b class="num" data-edge>–</b></span></span>
       </button>
     </div>
-    <p class="small">Either way, if the banker also busts it's a push. The edge on each card is with your other two switches as they are.</p>
+    <p class="small">Either way, if the banker also busts it's a push. The edge on each card is with your other switches as they are.</p>
   </div>
 
   <!-- Surrender -->
@@ -77,8 +103,8 @@
   <div class="section">
     <div class="sec-head">
       <span class="eyebrow">Every combination</span>
-      <h3>All 8 rule sets, solved</h3>
-      <p class="small">Each row is a separate solve: both sides re-optimised. "Banker who knows your chart" is a banker who exploits the published chart exactly. Tap a row to switch to it.</p>
+      <h3>All 8 rule sets with <span id="combos-decks">1 deck</span>, solved</h3>
+      <p class="small">Each row is a separate solve: both sides re-optimised. "Banker who knows your chart" is a banker who exploits the published chart exactly. Tap a row to switch to it. Change the deck count at the top to see the other 16 of the 24.</p>
     </div>
     <div class="scroll"><table class="data" id="combos"></table></div>
   </div>

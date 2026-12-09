@@ -1,0 +1,107 @@
+  <div class="panel-intro">
+    <h2>Card counting</h2>
+    <p>Counting only pays when the deck is <b>not</b> reshuffled every round. If your table deals through one deck for two or three rounds, every hand turned over at settlement tells you what is left. The numbers here are exact: each part-dealt deck is solved card by card, not estimated.</p>
+  </div>
+
+  <!-- The count -->
+  <div class="section">
+    <div class="sec-head">
+      <span class="eyebrow">The count</span>
+      <h3>Three groups, one number</h3>
+      <p class="small">Start at 0 on a fresh shuffle. Add or subtract for every card you see, yours and everyone else's. The count is balanced (16 cards up, 16 down per deck), so a full deck always ends back at 0.</p>
+    </div>
+    <div class="cnt-tags">
+      <div class="box cnt-tag plus"><span class="cnt-val">+1</span><span class="hand-art sm fan" data-hand="A♠ 2♥ 3♣ 4♦"></span><span class="small">A, 2, 3, 4. Seeing these is good for you.</span></div>
+      <div class="box cnt-tag zero"><span class="cnt-val">0</span><span class="hand-art sm fan" data-hand="5♦ 6♣ 7♥ 8♠ 9♦"></span><span class="small">5 to 9. Ignore them.</span></div>
+      <div class="box cnt-tag minus"><span class="cnt-val">−1</span><span class="hand-art sm fan" data-hand="10♥ J♠ Q♦ K♣"></span><span class="small">10, J, Q, K. Seeing these is bad for you.</span></div>
+    </div>
+    <p class="small"><b>The Ace is a low card here, the opposite of blackjack.</b> Aces left in the deck help the banker: he collects Ban-Luck too, and he plays last. Blackjack's Hi-Lo tags the Ace the wrong way and tracks Banluck about half as well.</p>
+  </div>
+
+  <!-- True count -->
+  <div class="section">
+    <div class="sec-head">
+      <span class="eyebrow">Running count to true count</span>
+      <h3>The same count means more as the deck runs down</h3>
+      <p class="small">Divide the running count by the decks left (cards left ÷ 52). +2 with half a deck left is a true count of +4. Eyeballing the discard pile is close enough.</p>
+    </div>
+    <div class="scroll"><table class="data" id="cnt-tc"></table></div>
+  </div>
+
+  <!-- What it's worth -->
+  <div class="section">
+    <div class="sec-head">
+      <span class="eyebrow">What the count is worth</span>
+      <h3 id="cnt-verdict-head">–</h3>
+      <p class="small" id="cnt-ctx">–</p>
+    </div>
+    <div class="cnt-stats">
+      <div class="stat"><div class="k">Fresh deck</div><div class="v" id="cnt-base">–</div></div>
+      <div class="stat"><div class="k">Each +1 true count</div><div class="v" id="cnt-slope">–</div></div>
+      <div class="stat"><div class="k">You have the edge from</div><div class="v" id="cnt-thr">–</div></div>
+      <div class="stat"><div class="k">Part-dealt decks where you're ahead</div><div class="v" id="cnt-ahead">–</div></div>
+    </div>
+    <p id="cnt-verdict"></p>
+    <div class="scroll"><table class="data" id="cnt-table"></table></div>
+    <p class="small">How this was worked out: for each rule set, hundreds of decks with a quarter, under half or two thirds of the cards gone (after about one, two or three rounds), each solved exactly with both sides on their normal charts. "Fitted" is the straight line through all of them; "sampled" is the average of the decks that landed on that true count. Both sides keep their usual charts, so a counter who also changes plays at extreme counts does a little better.</p>
+  </div>
+
+  <!-- Why these tags -->
+  <div class="section">
+    <div class="sec-head">
+      <span class="eyebrow">Why these tags</span>
+      <h3>What one card leaving the deck is worth</h3>
+      <p class="small" id="cnt-eor-ctx">–</p>
+    </div>
+    <div class="box"><div id="cnt-eor"></div></div>
+    <div class="scroll"><table class="data" id="cnt-sys"></table></div>
+  </div>
+
+  <!-- Drill -->
+  <div class="section" id="drill">
+    <div class="sec-head">
+      <span class="eyebrow">Practice</span>
+      <h3>Count the table</h3>
+      <p class="small">Each round deals the players and the banker from the same shoe, under the rules at the top, and turns every hand over as at settlement. Keep the running count in your head and type it in. When the shoe runs low it is reshuffled and the count goes back to 0.</p>
+    </div>
+    <div class="drill-grid">
+      <div class="felt drill-felt">
+        <div id="dr-table" class="dr-table"><p class="table-msg">Press Deal a round to start.</p></div>
+        <div class="controls dr-answer">
+          <label class="dr-in"><span>Running count</span><input id="dr-count" type="number" inputmode="numeric" step="1" placeholder="0" disabled></label>
+          <button class="btn hit" id="dr-check" type="button" disabled>Check</button>
+          <button class="btn" id="dr-deal" type="button">Deal a round</button>
+        </div>
+        <div class="table-msg" id="dr-msg" aria-live="polite"></div>
+      </div>
+      <aside class="side">
+        <div class="box">
+          <div class="field"><label for="dr-players">Players at the table</label>
+            <select id="dr-players"><option value="2">2</option><option value="3">3</option><option value="4" selected>4</option><option value="5">5</option><option value="6">6</option></select></div>
+          <div class="field"><label for="dr-show">Show the cards for</label>
+            <select id="dr-show"><option value="0">As long as I like</option><option value="4000">4 seconds</option><option value="2000">2 seconds</option><option value="1000">1 second</option></select></div>
+          <button class="btn ghost" id="dr-reset" type="button">New shoe and reset score</button>
+        </div>
+        <div class="box">
+          <div class="eyebrow">Your counting</div>
+          <div class="stats">
+            <div class="stat"><div class="k">Rounds</div><div class="v" id="dr-rounds">0</div></div>
+            <div class="stat"><div class="k">Counted right</div><div class="v" id="dr-acc">–</div></div>
+            <div class="stat"><div class="k">Cards left</div><div class="v" id="dr-left">–</div></div>
+            <div class="stat"><div class="k">True count</div><div class="v" id="dr-tc">–</div></div>
+          </div>
+          <p class="small">After each check you see the true count and whether to bet big next round under the rules at the top.</p>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <!-- Banker -->
+  <div class="section prose" id="cnt-banker-sec">
+    <div class="sec-head">
+      <span class="eyebrow">Holding the bank</span>
+      <h3>The banker counts inside the round</h3>
+    </div>
+    <p>A player can't count within a round: you act before the banker opens anyone, so all you know is your own cards, which the strategy chart already uses. The banker is different. Every hand he opens shows him cards before he decides whether to draw against the next player, even when the deck is reshuffled every round.</p>
+    <div id="cnt-banker"></div>
+  </div>

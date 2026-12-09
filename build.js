@@ -3,7 +3,7 @@
  * Builds the single-file site from web/template.html:
  *   index.html          full HTML document (GitHub Pages / open locally)
  *   dist/artifact.html  same page without the document skeleton (for Artifact publishing)
- * Inlines js/core.js, js/exact.js, web/app.js, web/rules.html, web/why.html, web/settings.html and the
+ * Inlines js/core.js, js/exact.js, web/app.js, web/rules.html, web/why.html, web/counting.html, web/settings.html and the
  * solver / per-hand / Monte Carlo results.
  */
 'use strict';
@@ -14,11 +14,13 @@ const R = (p) => fs.readFileSync(path.join(__dirname, p), 'utf8');
 const sol = JSON.parse(R('data/solution.json'));
 const explain = JSON.parse(R('data/explain.json'));
 const X = require('./js/exact.js');
-let mc = null;
+let mc = null, counting = null;
+try { counting = JSON.parse(R('data/counting.json')); } catch (e) { console.warn('no data/counting.json; counting tab will be empty'); }
 try { mc = JSON.parse(R('data/montecarlo.json')); } catch (e) { console.warn('no data/montecarlo.json; offline table will be empty'); }
 
 const r4 = (x) => +x.toFixed(6);
-const data = { generated: sol.generated, compositions: sol.compositions, variants: {}, mc: null };
+const data = { generated: sol.generated, compositions: sol.compositions, variants: {}, mc: null, counting: null };
+if (counting) data.counting = { tags: counting.tags, variants: Object.fromEntries(Object.entries(counting.variants).map(([id, c]) => [id, { base: c.base, eor: c.eor, systems: c.systems, fit: c.fit, ahead: c.ahead, bins: c.bins }])), banker: counting.banker || null };
 // Cells used in the Why tab's "same total, different value" comparison.
 const WHY_KEYS = ['2|16|h', '3|16|h', '4|16|h', '2|17|h', '3|17|h', '4|17|h'];
 for (const [id, v] of Object.entries(sol.variants)) {
@@ -69,6 +71,7 @@ const core = R('js/core.js'), exact = R('js/exact.js');
 let page = R('web/template.html')
   .replace('<!--RULES-->', () => R('web/rules.html'))
   .replace('<!--WHY-->', () => R('web/why.html'))
+  .replace('<!--COUNT-->', () => R('web/counting.html'))
   .replace('<!--SETTINGS-->', () => R('web/settings.html'))
   .replace('/*__CORE__*/', () => safe(core) + '\nwindow.CORE_SRC = ' + safe(JSON.stringify(core)) + ';')
   .replace('/*__EXACT__*/', () => safe(exact) + '\nwindow.EXACT_SRC = ' + safe(JSON.stringify(exact)) + ';')

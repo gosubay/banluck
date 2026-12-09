@@ -131,10 +131,10 @@
     return evaluate(cards, rules).total === 15;
   }
 
-  /** Short id for a rule combination, e.g. "bust2", "bust1-sur", "bust2-surh-d2". */
+  /** Short id for a rule combination, e.g. "bust2", "bust1-sur", "2dk-bust2-sur-d2". */
   function variantId(rules) {
     const r = rules || DEFAULT_RULES;
-    return 'bust' + r.fiveCardBustMult +
+    return (r.decks > 1 ? r.decks + 'dk-' : '') + 'bust' + r.fiveCardBustMult +
       (r.surrender15 == null ? '' : r.surrender15 === 0 ? '-sur' : '-surh') +
       (r.dragon21Bonus === false ? '-d2' : '');
   }

@@ -139,7 +139,7 @@
       </div>
       <div class="vs">
         <div class="eyebrow">Cards in play</div>
-        <div class="vs-row bl"><span class="who">Banluck</span><span class="tok-row"><span class="tok">1 deck</span></span><span>Reshuffled every hand.</span></div>
+        <div class="vs-row bl"><span class="who">Banluck</span><span class="tok-row"><span class="tok" id="rules-decks">1 deck</span></span><span>1 to 3 decks (switch at the top). Reshuffled every hand, unless you deal through: see Card counting.</span></div>
         <div class="vs-row cs"><span class="who">Casino</span><span class="tok-row"><span class="tok plain">6–8 decks</span></span><span>Dealt from a shoe.</span></div>
       </div>
       <div class="vs">
@@ -160,7 +160,7 @@
       <summary>Assumptions behind the solver</summary>
       <ul>
         <li>One player against the banker, 1-unit bets.</li>
-        <li>A fresh 52-card deck every hand, so card-removal odds are exact.</li>
+        <li>A freshly shuffled deck (1, 2 or 3 decks of 52) every hand, so card-removal odds are exact.</li>
         <li>Both sides play optimally. The banker sees your card count and plays his best reply; you play yours. Solved as a two-player game with CFR+, to within 0.002% per hand.</li>
         <li>The five-card bust penalty is for players only. A banker who busts on five cards pays 1×.</li>
         <li>Your strategy uses only your own cards.</li>

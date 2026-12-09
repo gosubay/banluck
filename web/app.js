@@ -13,13 +13,14 @@
   //   bust: '1' | '2'                 what a five-card bust costs the player
   //   sur:  'off' | 'push'            surrender a two-card 15: not allowed / allowed, bet returned
   //   d21:  '3' | '2'                 五龙 21 pays 3× or the plain 五龙 2×
-  const S = { bust: '2', sur: 'off', d21: '3', coach: true, variant: 'bust2' };
-  const idOf = (sw) => 'bust' + sw.bust + (sw.sur === 'push' ? '-sur' : sw.sur === 'half' ? '-surh' : '') + (sw.d21 === '2' ? '-d2' : '');
-  const syncVariant = () => { S.variant = idOf(S); if (!(S.variant in D.variants)) { Object.assign(S, { bust: '2', sur: 'off', d21: '3' }); S.variant = 'bust2'; } };
+  //   decks: '1' | '2' | '3'
+  const S = { decks: '1', bust: '2', sur: 'off', d21: '3', coach: true, variant: 'bust2' };
+  const idOf = (sw) => (sw.decks !== '1' ? sw.decks + 'dk-' : '') + 'bust' + sw.bust + (sw.sur === 'push' ? '-sur' : sw.sur === 'half' ? '-surh' : '') + (sw.d21 === '2' ? '-d2' : '');
+  const syncVariant = () => { S.variant = idOf(S); if (!(S.variant in D.variants)) { Object.assign(S, { decks: '1', bust: '2', sur: 'off', d21: '3' }); S.variant = 'bust2'; } };
   try {
     const saved = JSON.parse(localStorage.getItem('banluck-lab') || '{}');
     if (saved.variant === 'bust1') S.bust = '1'; // older saves stored only the bust rule
-    for (const k of ['bust', 'sur', 'd21']) if (typeof saved[k] === 'string') S[k] = saved[k];
+    for (const k of ['decks', 'bust', 'sur', 'd21']) if (typeof saved[k] === 'string') S[k] = saved[k];
     if (S.sur !== 'push') S.sur = 'off'; // the old 'lose half' option is gone
     if (typeof saved.coach === 'boolean') S.coach = saved.coach;
   } catch (e) { /* storage unavailable */ }
@@ -36,12 +37,13 @@
   const dealerPolicy = () => C.dealerChartPolicy(V().bankerChart);
   const SUR_NAME = { off: 'no surrender', push: 'surrender on 15' };
   const ruleParts = (r) => [
+    r.decks > 1 ? `${r.decks} decks` : null,
     `five-card bust loses ${r.fiveCardBustMult}×`,
     r.surrender15 == null ? null : 'surrender on 15',
     r.dragon21Bonus === false ? '五龙 21 pays 2×' : null,
   ].filter(Boolean);
   const bustLabel = () => ruleParts(rules()).join(' · ');
-  const shortRules = (r) => [`bust ${r.fiveCardBustMult}×`, r.surrender15 == null ? 'no surrender' : 'surrender on 15', `五龙 21 ${r.dragon21Bonus === false ? '2×' : '3×'}`].join(' · ');
+  const shortRules = (r) => [`${r.decks} deck${r.decks > 1 ? 's' : ''}`, `bust ${r.fiveCardBustMult}×`, r.surrender15 == null ? 'no surrender' : 'surrender on 15', `五龙 21 ${r.dragon21Bonus === false ? '2×' : '3×'}`].join(' · ');
 
   // The header switches and the Settings option cards set the same choices.
   function bindSegs() {
@@ -54,7 +56,7 @@
       if (!tr || (e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ')) return;
       if (e.type === 'keydown') e.preventDefault();
       const r = D.variants[tr.dataset.vid].rules;
-      S.bust = String(r.fiveCardBustMult); S.sur = r.surrender15 == null ? 'off' : r.surrender15 === 0 ? 'push' : 'half'; S.d21 = r.dragon21Bonus === false ? '2' : '3';
+      S.decks = String(r.decks); S.bust = String(r.fiveCardBustMult); S.sur = r.surrender15 == null ? 'off' : r.surrender15 === 0 ? 'push' : 'half'; S.d21 = r.dragon21Bonus === false ? '2' : '3';
       syncVariant(); save(); refreshAll();
     };
     $('#combos').addEventListener('click', pick);
@@ -72,7 +74,7 @@
   }
 
   // ---------------- tabs ----------------
-  const TABS = ['play', 'chart', 'rules', 'why', 'settings'];
+  const TABS = ['play', 'chart', 'rules', 'why', 'count', 'settings'];
   function showTab(id, focus) {
     if (!TABS.includes(id)) id = 'play';
     TABS.forEach((t) => {
@@ -191,7 +193,7 @@
 
   function newDeck() {
     const deck = [];
-    for (const s of SUITS) LABELS.forEach((l, i) => deck.push({ label: l, suit: s, r: Math.min(10, i + 1) }));
+    for (let k = 0; k < rules().decks; k++) for (const s of SUITS) LABELS.forEach((l, i) => deck.push({ label: l, suit: s, r: Math.min(10, i + 1) }));
     for (let i = deck.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [deck[i], deck[j]] = [deck[j], deck[i]]; }
     return deck;
   }
@@ -689,6 +691,7 @@
     }
     const flip = (k, v, label) => { const o = D.variants[idOf(Object.assign({}, S, { [k]: v }))]; return o ? `${label}: ${edgeText(o.chartEV)} for the ${o.chartEV >= 0 ? 'player' : 'banker'}` : null; };
     const others = [
+      ...['1', '2', '3'].filter((x) => x !== S.decks).map((x) => flip('decks', x, `${x} deck${x === '1' ? '' : 's'}`)),
       flip('bust', S.bust === '2' ? '1' : '2', `five-card bust ${S.bust === '2' ? '1×' : '2×'}`),
       flip('sur', S.sur === 'push' ? 'off' : 'push', SUR_NAME[S.sur === 'push' ? 'off' : 'push']),
       flip('d21', S.d21 === '3' ? '2' : '3', `五龙 21 pays ${S.d21 === '3' ? '2×' : '3×'}`),
@@ -717,11 +720,12 @@
 
   // Every rule combination, for the Settings tab.
   function renderCombos() {
-    const ids = Object.keys(D.variants);
+    const ids = Object.keys(D.variants).filter((id) => D.variants[id].rules.decks === rules().decks);
+    $('#combos-decks').textContent = rules().decks === 1 ? '1 deck' : rules().decks + ' decks';
     let html = '<thead><tr><th>Five-card bust</th><th>Surrender 15</th><th>五龙 21</th><th class="n">Edge, both optimal</th><th class="n">Banker who knows your chart</th><th>Chart changes vs the base rules</th></tr></thead><tbody>';
     for (const id of ids) {
       const v = D.variants[id], r = v.rules, x = v.chartEV, y = v.chartVsBR;
-      const base = D.variants['bust' + r.fiveCardBustMult], diff = [];
+      const base = D.variants[(r.decks > 1 ? r.decks + 'dk-' : '') + 'bust' + r.fiveCardBustMult], diff = [];
       for (const k of Object.keys(v.pureChart)) if (base.pureChart[k] !== undefined && base.pureChart[k] !== v.pureChart[k]) { const [n, t, so] = k.split('|'); diff.push(`${v.pureChart[k] ? 'hit' : 'stand'} ${n}-card ${so === 's' ? 'Ace-high ' : 'hard '}${t}`); }
       for (const [k, q] of Object.entries(v.surChart || {})) if (q === 1) diff.push(`surrender ${k.endsWith('s') ? 'A-4' : 'hard 15'}`);
       html += `<tr data-vid="${id}" class="${id === S.variant ? 'cur' : ''}" tabindex="0"><td>${r.fiveCardBustMult}×</td><td>${r.surrender15 == null ? 'Off' : 'On'}</td><td>${r.dragon21Bonus === false ? '2×' : '3×'}</td>` +
@@ -930,7 +934,7 @@ ${window.EXACT_SRC}
   function mathWhy(key, a, info) {
     const [n, t, s] = key.split('|').map((x, i) => (i < 2 ? +x : x));
     const out = [];
-    const d = a.hEV - a.sEV, unseen = 52 - n;
+    const d = a.hEV - a.sEV, unseen = 52 * rules().decks - n;
     out.push(Math.abs(d) < 0.005 ? `Hitting and standing are within ${Math.abs(d).toFixed(3)} units of each other: a dead heat.`
       : `${d > 0 ? 'Hitting' : 'Standing'} is better by ${Math.abs(d).toFixed(3)} units per hand.`);
     if (s === 'h') {
@@ -978,7 +982,7 @@ ${window.EXACT_SRC}
         const r = results[j];
         let safe = 0; for (const y of r.hit.rows) if (!y.bust) safe += y.left;
         const sel = M.path && M.path.length === 1 && M.path[0].join(' ') === x[0];
-        return `<tr class="pick${sel ? ' on' : ''}" data-hand="${x[0]}" tabindex="0"><td>${chips(r.ranks)}</td><td class="n">${pc1(x[1])}</td><td class="n">${safe} of ${52 - r.ranks.length}</td>` +
+        return `<tr class="pick${sel ? ' on' : ''}" data-hand="${x[0]}" tabindex="0"><td>${chips(r.ranks)}</td><td class="n">${pc1(x[1])}</td><td class="n">${safe} of ${52 * rules().decks - r.ranks.length}</td>` +
           `<td class="n${r.stand.ev >= r.hit.ev ? ' better' : ''}">${fmt(r.stand.ev, 3)}</td><td class="n${r.hit.ev > r.stand.ev ? ' better' : ''}">${fmt(r.hit.ev, 3)}</td></tr>`;
       }).join('');
       body.innerHTML = head +
@@ -1094,11 +1098,174 @@ ${window.EXACT_SRC}
     $('#eq-17').innerHTML = outcomeTable([{ label: 'Stand', pay: b.standPay, ev: b.stand }, { label: 'Hit, 1× bust', pay: a.hitPay, ev: a.hit, best: a.hit > a.stand }, { label: 'Hit, 2× bust', pay: b.hitPay, ev: b.hit }]);
   }
 
+  // ---------------- card counting tab ----------------
+  // Count A: A-4 +1, 5-9 0, 10-K -1 (rank index 0 = Ace). Balanced: 16 up, 16 down per deck.
+  const TAG = [1, 1, 1, 1, 0, 0, 0, 0, 0, -1];
+  const RANK_NAMES = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10-K'];
+  const CT = () => D.counting && D.counting.variants[S.variant];
+  const signed = (x, d = 0) => (x > 0 ? '+' : x < 0 ? '−' : '') + Math.abs(x).toFixed(d);
+  const edgeWord = (x) => `${Math.abs(x * 100).toFixed(2)}% ${x >= 0 ? 'player' : 'banker'}`;
+  function renderCounting() {
+    const c = CT(), r = rules();
+    const thr = c && c.fit.threshold;
+    // running count -> true count helper
+    let th = '<thead><tr><th>Cards left</th><th class="n">Decks left</th><th>True count</th>' + (thr != null && thr < 12 ? '<th class="n">Bet big from running count</th>' : '') + '</tr></thead><tbody>';
+    for (const f of [0.75, 0.5, 0.25]) {
+      const left = Math.round(52 * r.decks * f), dl = left / 52;
+      th += `<tr><td>${left} of ${52 * r.decks}</td><td class="n">${dl.toFixed(2)}</td><td>running count ${dl < 1 ? '× ' + (1 / dl).toFixed(1) : '÷ ' + dl.toFixed(1)}</td>` +
+        (thr != null && thr < 12 ? `<td class="n">${signed(Math.ceil(thr * dl - 1e-9))}</td>` : '') + '</tr>';
+    }
+    $('#cnt-tc').innerHTML = th + '</tbody>';
+    if (!c) { $('#cnt-verdict-head').textContent = 'No counting data bundled.'; return; }
+    $('#cnt-ctx').textContent = `Rules at the top: ${shortRules(r)}.`;
+    const base = c.base, b = c.fit.b;
+    const set = (id, txt, x) => { const el = $(id); el.textContent = txt; el.className = 'v' + (x === undefined ? '' : x >= 0 ? ' pos' : ' neg'); };
+    set('#cnt-base', edgeWord(base), base);
+    set('#cnt-slope', `${b >= 0 ? '+' : '−'}${Math.abs(b * 100).toFixed(2)}% to you`);
+    set('#cnt-thr', thr == null ? 'never' : base >= 0 ? `any count above ${signed(thr, 1)}` : thr > 8 ? `${signed(thr, 1)} (rare)` : `true count ${signed(thr, 1)}`);
+    set('#cnt-ahead', Math.round(c.ahead * 100) + '%');
+    let head, text;
+    if (base >= 0) {
+      head = 'You start ahead: press when the count rises';
+      text = `A fresh deck already favours you by ${Math.abs(base * 100).toFixed(2)}%. Each +1 of true count adds about ${(b * 100).toFixed(2)}%. Raise your bet as the count climbs; below a true count of ${signed(thr, 1)} the banker takes over, so drop to the minimum.`;
+    } else if (thr != null && thr <= 6) {
+      head = `Bet big from a true count of ${signed(Math.ceil(thr))}`;
+      text = `A fresh deck favours the banker by ${Math.abs(base * 100).toFixed(2)}%. Each +1 of true count is worth about ${(b * 100).toFixed(2)}% to you, so you pull ahead from about ${signed(thr, 1)}. In the sampled part-dealt decks you were ahead ${Math.round(c.ahead * 100)}% of the time. Bet big then, the minimum otherwise.`;
+    } else {
+      head = 'Counting can\'t get you an edge under these rules';
+      text = `A fresh deck favours the banker by ${Math.abs(base * 100).toFixed(2)}%, and each +1 of true count is only worth about ${(b * 100).toFixed(2)}%: you'd need ${thr == null ? 'more than any deck reaches' : signed(thr, 1)}, which a deck hardly ever gets to (you were ahead in ${Math.round(c.ahead * 100)}% of sampled decks). The count only tells you when you're losing less. Bet the minimum${r.surrender15 == null ? ', or find a table that allows surrender on 15' : ''}.`;
+    }
+    $('#cnt-verdict-head').textContent = head;
+    $('#cnt-verdict').textContent = text;
+    let t = '<thead><tr><th>True count</th><th class="n">Your edge (fitted)</th><th class="n">Sampled decks</th><th class="n">Their average edge</th><th class="n">You ahead in</th><th>Bet</th></tr></thead><tbody>';
+    for (let tc = -4; tc <= 8; tc++) {
+      const fit = c.fit.a + b * tc, bin = c.bins.find((x) => x.tc === tc), ok = bin && bin.n >= 5;
+      t += `<tr class="${fit >= 0 ? 'go' : ''}"><td>${signed(tc)}</td><td class="n ${fit >= 0 ? 'pos' : 'neg'}">${pct(fit)}</td><td class="n">${bin ? bin.n : 0}</td>` +
+        `<td class="n">${ok ? pct(bin.edge) : '–'}</td><td class="n">${ok ? Math.round(bin.ahead * 100) + '%' : '–'}</td><td>${fit >= 0 ? '<b>Big</b>' : 'Minimum'}</td></tr>`;
+    }
+    $('#cnt-table').innerHTML = t + '</tbody>';
+    // effect of removal
+    $('#cnt-eor-ctx').textContent = `The exact change in your edge when one card of each rank is gone from a fresh ${r.decks === 1 ? 'deck' : r.decks + '-deck shoe'} (${shortRules(r)}). Ranks whose removal helps you get +1, ranks whose removal hurts you get −1. Under these rules count A tracks these numbers with a correlation of ${c.systems['Count A (A-4 +1, 5-9 0, 10-K -1)'].toFixed(2)} (1 = perfect).`;
+    const mx = Math.max(...c.eor.map(Math.abs)) || 1;
+    $('#cnt-eor').innerHTML = c.eor.map((x, i) => {
+      const w = (Math.abs(x) / mx * 50).toFixed(1), tg = TAG[i];
+      return `<div class="eor-row"><span class="lab">${RANK_NAMES[i]}</span><div class="eor-track"><div class="eor-bar ${x >= 0 ? 'p' : 'm'}" style="${x >= 0 ? 'left:50%' : `left:${50 - w}%`};width:${w}%"></div></div>` +
+        `<span class="val">${x >= 0 ? '+' : '−'}${Math.abs(x * 100).toFixed(3)}%</span><span class="tag ${tg > 0 ? 'p' : tg < 0 ? 'm' : 'z'}">${signed(tg)}</span></div>`;
+    }).join('');
+    let sy = '<thead><tr><th>Counting system</th><th class="n">Tracks these numbers (1 = perfect)</th></tr></thead><tbody>';
+    for (const [n, v] of Object.entries(c.systems)) sy += `<tr${n.startsWith('Count A') ? ' class="cur"' : ''}><td>${esc(n)}</td><td class="n">${v.toFixed(2)}</td></tr>`;
+    $('#cnt-sys').innerHTML = sy + '</tbody>';
+    renderBankerCount();
+  }
+  function renderBankerCount() {
+    const bk = D.counting && D.counting.banker, el = $('#cnt-banker');
+    if (!bk || !bk.fresh) { el.innerHTML = ''; return; }
+    const ids = Object.keys(bk.fresh), p = (x) => (x >= 0 ? '+' : '−') + Math.abs(x * 100).toFixed(3) + '%';
+    let t = `<div class="scroll"><table class="data"><thead><tr><th>Rules</th><th class="n">Reshuffled every round</th><th class="n">One shoe dealt through</th><th class="n">Banker's edge without counting</th></tr></thead><tbody>`;
+    for (const id of ids) {
+      const f = bk.fresh[id], d = bk.through && bk.through[id];
+      t += `<tr${id === S.variant ? ' class="cur"' : ''}><td>${esc(shortRules(f.rules))}</td><td class="n">${p(f.gain)} <small>± ${(f.se * 100).toFixed(3)}</small></td><td class="n">${d ? p(d.gain) + ` <small>± ${(d.se * 100).toFixed(3)}</small>` : '–'}</td><td class="n">${(f.steady * 100).toFixed(2)}%</td></tr>`;
+    }
+    t += '</tbody></table></div>';
+    const one = bk.fresh.bust2, thr1 = bk.through && bk.through.bust2;
+    el.innerHTML = `<p><b>It turns out to be worth very little inside one round.</b> In a simulated game with ${bk.players} players, a banker who keeps count of every hand he opens and changes his open-or-draw decisions with it gains about ${one ? p(one.gain) : '0%'} per player per round over the same banker without the count. Before most decisions he has seen only one or two opened hands, which barely moves the count, and few of his decisions are close.</p>` +
+      `<p>When one deck is dealt through, he can count the earlier rounds too, and the count is worth more: about ${thr1 ? p(thr1.gain) : '–'} per player per round under the 2× rule. That is small next to what a counting <i>player</i> gets from raising bets at a high count, because the banker can't choose how much is bet against him.</p>` +
+      t + `<p class="small">Gain per player per round, in units of one player's bet, with the standard error. Each banker plays the same shuffled decks with and without the count, so small differences are measured precisely: ${(one.rounds / 1e6).toFixed(1)}M rounds per row. Players play the chart and bet flat. The banker opens each player his chart says to open at his current hand, then draws if anyone is left. His count decisions come from exact open-vs-draw values on part-seen decks. The last column is the banker's average take per player in this multi-player game.</p>`;
+  }
+
+  // Practice drill: deal rounds from one shoe, everyone's cards turned over.
+  const DR = { shoe: [], decks: 0, rc: 0, rounds: 0, right: 0, phase: 'idle', timer: null, seats: [] };
+  function drNewShoe() { DR.decks = rules().decks; DR.shoe = newDeck(); DR.rc = 0; }
+  function drStats() {
+    $('#dr-rounds').textContent = DR.rounds;
+    $('#dr-acc').textContent = DR.rounds ? Math.round(100 * DR.right / DR.rounds) + '%' : '–';
+    $('#dr-left').textContent = DR.shoe.length ? DR.shoe.length : '–';
+  }
+  function drRender(faceDown) {
+    $('#dr-table').innerHTML = '';
+    for (const s of DR.seats) {
+      const row = document.createElement('div');
+      row.className = 'dr-seat';
+      row.innerHTML = `<span class="who">${esc(s.who)}<small>${esc(s.note || '')}</small></span><span class="dr-cards"></span>`;
+      row.querySelector('.dr-cards').replaceChildren(...s.cards.map((c) => cardEl(c, faceDown)));
+      $('#dr-table').appendChild(row);
+    }
+  }
+  function drDeal() {
+    clearTimeout(DR.timer);
+    const R = rules(), np = +$('#dr-players').value, need = (np + 1) * 5;
+    let note = '';
+    if (DR.decks !== R.decks || DR.shoe.length < need) { if (DR.decks) note = 'New shoe: the count starts again from 0. '; drNewShoe(); }
+    const draw = () => DR.shoe.pop(), sp = (h) => C.special2(ranks(h));
+    const pc = playerChart(), sc = surChart(), bpol = C.dealerChartPolicy(V().bankerChart);
+    const seats = Array.from({ length: np }, (_, i) => ({ who: 'Player ' + (i + 1), cards: [draw()] }));
+    const banker = { who: 'Banker', cards: [draw()] };
+    for (const s of seats) s.cards.push(draw());
+    banker.cards.push(draw());
+    const bs = sp(banker.cards), name = (x) => (x === 'banBan' ? 'Ban-Ban' : 'Ban-Luck');
+    for (const s of seats) {
+      const ps = sp(s.cards);
+      if (ps) { s.note = name(ps); continue; }
+      if (bs) { s.note = 'settled'; continue; }
+      if (C.canSurrender(ranks(s.cards), R) && sc[C.stateKey(ranks(s.cards))] === 1) { s.note = 'surrendered'; continue; }
+      let e = C.evaluate(ranks(s.cards), R);
+      while (!e.terminal && (e.total < R.playerMinStand || pc[C.stateKey(ranks(s.cards))] === 1)) { s.cards.push(draw()); e = C.evaluate(ranks(s.cards), R); }
+      s.note = e.bust ? 'bust' : e.tier > 0 ? e.label : String(e.total);
+    }
+    if (bs) banker.note = name(bs);
+    else {
+      let e = C.evaluate(ranks(banker.cards), R);
+      while (!e.terminal && (e.total < R.dealerMinStand || bpol(ranks(banker.cards), 3) >= 0.5)) { banker.cards.push(draw()); e = C.evaluate(ranks(banker.cards), R); }
+      banker.note = e.bust ? 'bust' : e.tier > 0 ? e.label : String(e.total);
+    }
+    DR.seats = [...seats, banker];
+    for (const s of DR.seats) for (const c of s.cards) DR.rc += TAG[c.r - 1];
+    drRender(false);
+    DR.phase = 'shown';
+    const ms = +$('#dr-show').value;
+    if (ms) DR.timer = setTimeout(() => { if (DR.phase === 'shown') drRender(true); }, ms);
+    $('#dr-count').disabled = false; $('#dr-check').disabled = false; $('#dr-deal').disabled = true;
+    $('#dr-count').value = ''; $('#dr-count').focus();
+    $('#dr-msg').textContent = note + `${DR.seats.reduce((a, s) => a + s.cards.length, 0)} cards on the table. What's the running count now?`;
+    drStats();
+  }
+  function drCheck() {
+    if (DR.phase !== 'shown') return;
+    const raw = $('#dr-count').value.trim().replace('−', '-'), val = parseInt(raw, 10);
+    if (!/^[+-]?\d+$/.test(raw)) { $('#dr-msg').textContent = 'Type a whole number, e.g. 3 or -2.'; return; }
+    clearTimeout(DR.timer);
+    drRender(false);
+    DR.phase = 'checked'; DR.rounds++;
+    const ok = val === DR.rc;
+    if (ok) DR.right++;
+    const tc = DR.rc / (DR.shoe.length / 52), c = CT(), thr = c && c.fit.threshold;
+    const big = thr != null && tc >= thr;
+    $('#dr-tc').textContent = signed(tc, 1);
+    $('#dr-msg').innerHTML = `<span class="badge ${ok ? 'win' : 'loss'}">${ok ? 'Right' : 'Not quite'}</span><span>${ok ? '' : `You said ${esc(signed(val))}. `}Running count ${signed(DR.rc)}, ${DR.shoe.length} cards left, so the true count is ${signed(tc, 1)}. ` +
+      (c ? (big ? '<b>Bet big next round.</b>' : 'Bet the minimum next round.') : '') + '</span>';
+    $('#dr-count').disabled = true; $('#dr-check').disabled = true; $('#dr-deal').disabled = false;
+    $('#dr-deal').focus();
+    drStats();
+  }
+  function bindDrill() {
+    $('#dr-deal').addEventListener('click', drDeal);
+    $('#dr-check').addEventListener('click', drCheck);
+    $('#dr-count').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); drCheck(); } });
+    $('#dr-reset').addEventListener('click', () => {
+      clearTimeout(DR.timer); drNewShoe(); Object.assign(DR, { rounds: 0, right: 0, phase: 'idle', seats: [] });
+      $('#dr-table').innerHTML = '<p class="table-msg">New shoe. Running count 0. Press Deal a round.</p>';
+      $('#dr-msg').textContent = ''; $('#dr-tc').textContent = '–';
+      $('#dr-count').disabled = true; $('#dr-check').disabled = true; $('#dr-deal').disabled = false;
+      drStats();
+    });
+  }
+
   // ---------------- dynamic numbers in rules / why ----------------
   function renderNumbers() {
     const v = V();
     const edge = v.chartEV;
     $('#rules-edge').textContent = `${edge >= 0 ? 'No house edge: the player keeps' : 'The banker keeps'} ${Math.abs(edge * 100).toFixed(1)}% per hand with both sides playing optimally (${bustLabel()}).`;
+    $('#rules-decks').textContent = rules().decks === 1 ? '1 deck' : rules().decks + ' decks';
     const sr = rules().surrender15;
     $('#rules-choices').textContent = sr == null ? "That's all." : 'Plus surrender on a two-card 15 (bet back).';
     const tok = $('#rules-edge-tok');
@@ -1125,12 +1292,13 @@ ${window.EXACT_SRC}
     renderEvBars();
     renderNumbers();
     renderWhySame();
+    renderCounting();
     M.mc = null;
     renderMath();
   }
 
   hydrateHands(); hydrateDragons();
-  bindSegs(); bindTabs(); bindGame();
+  bindSegs(); bindTabs(); bindGame(); bindDrill();
   $('#mc-run').addEventListener('click', runMc);
   $('#mc-stop').addEventListener('click', () => { stopMc(); $('#mc-status').textContent = 'Stopped.'; });
   $('#mc-strategy').addEventListener('change', refreshMcLabels);

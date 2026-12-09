@@ -19,8 +19,7 @@
 })(typeof self !== 'undefined' ? self : this, function (C) {
   'use strict';
 
-  const CNT = [4, 4, 4, 4, 4, 4, 4, 4, 4, 16];
-  const DECK = 52;
+  const ONE_DECK = [4, 4, 4, 4, 4, 4, 4, 4, 4, 16];
   // Every result a hand can settle for, in units of the bet.
   const PAYOFFS = [-7, -3, -2, -1, 0, 1, 2, 3, 7];
   const PI = new Map(PAYOFFS.map((v, i) => [v, i]));
@@ -35,6 +34,8 @@
   const choose2 = (a) => a * (a - 1) / 2;
 
   function create(rules, playerChart, bankerChart) {
+    const CNT = ONE_DECK.map((x) => x * (rules.decks || 1));
+    const DECK = CNT.reduce((a, b) => a + b, 0);
     const evalMemo = new Map();
     const evalCnt = (cnt) => {
       const k = pack(cnt);
@@ -169,5 +170,5 @@
     };
   }
 
-  return { create, fromRanks, cardsOf, PAYOFFS, CATS, CNT };
+  return { create, fromRanks, cardsOf, PAYOFFS, CATS, CNT: ONE_DECK };
 });

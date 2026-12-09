@@ -457,6 +457,37 @@ button.drill:focus-visible { outline: 2px solid var(--focus); outline-offset: 2p
 #combos td.pos { color: var(--win); } #combos td.neg { color: var(--cinnabar); }
 .opts.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 @media (max-width: 860px) { .opts.three { grid-template-columns: 1fr; } }
+/* card counting tab */
+.cnt-tags { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 760px) { .cnt-tags { grid-template-columns: 1fr; } }
+.cnt-tag { justify-items: start; }
+.cnt-val { font-family: var(--font-mono); font-size: 2rem; font-weight: 600; line-height: 1; }
+.cnt-tag.plus .cnt-val { color: var(--win); } .cnt-tag.minus .cnt-val { color: var(--cinnabar); } .cnt-tag.zero .cnt-val { color: var(--muted); }
+.cnt-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 16px; }
+@media (max-width: 760px) { .cnt-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.cnt-stats .v.pos, td.pos { color: var(--win); } .cnt-stats .v.neg, td.neg { color: var(--cinnabar); }
+#cnt-sys tr.cur td { font-weight: 600; background: color-mix(in srgb, var(--gold) 14%, transparent); }
+#cnt-table tr.go td { background: color-mix(in srgb, var(--win) 10%, transparent); }
+.eor-row { display: grid; grid-template-columns: 3.2em minmax(0, 1fr) 4.6em 2.4em; align-items: center; gap: 8px; font-size: .85rem; padding: 2px 0; }
+.eor-row .lab { font-family: var(--font-mono); font-weight: 600; }
+.eor-row .val { font-family: var(--font-mono); text-align: right; font-variant-numeric: tabular-nums; }
+.eor-row .tag { font-family: var(--font-mono); text-align: center; border-radius: 4px; font-size: .78rem; }
+.eor-row .tag.p { color: var(--win); } .eor-row .tag.m { color: var(--cinnabar); } .eor-row .tag.z { color: var(--muted); }
+.eor-track { position: relative; height: 12px; }
+.eor-track::before { content: ''; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: var(--muted); }
+.eor-bar { position: absolute; top: 1px; height: 10px; border-radius: 3px; }
+.eor-bar.p { background: var(--win); } .eor-bar.m { background: var(--cinnabar); }
+.drill-grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+@media (max-width: 860px) { .drill-grid { grid-template-columns: 1fr; } }
+.drill-felt { min-height: 300px; }
+.dr-table { display: grid; gap: 10px; }
+.dr-seat { display: grid; grid-template-columns: 6.5em minmax(0, 1fr); align-items: center; gap: 10px; }
+.dr-seat .who { font-size: .72rem; text-transform: uppercase; letter-spacing: .1em; opacity: .85; }
+.dr-seat .who small { display: block; text-transform: none; letter-spacing: 0; opacity: .8; font-size: .78rem; }
+.dr-cards { display: flex; flex-wrap: wrap; gap: 5px; }
+.dr-cards .pc { --cw: 40px; }
+.dr-in { display: flex; align-items: center; gap: 8px; font-size: .85rem; }
+.dr-in input { width: 5.5em; padding: 8px 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,.35); background: rgba(0,0,0,.18); color: inherit; font-family: var(--font-mono); font-size: 1rem; }
 .eqcards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 @media (max-width: 860px) { .eqcards { grid-template-columns: 1fr; } }
 </style>
@@ -469,6 +500,13 @@ button.drill:focus-visible { outline: 2px solid var(--focus); outline-offset: 2p
       <span class="tag">Solved hit/stand strategy · single deck · you vs the banker</span>
     </div>
     <div class="switches">
+      <div class="switch" title="How many decks are shuffled together"><a href="#settings" class="switch-lab">Decks</a>
+        <span class="seg" id="seg-decks">
+          <button type="button" data-k="decks" data-v="1" aria-pressed="true">1</button>
+          <button type="button" data-k="decks" data-v="2" aria-pressed="false">2</button>
+          <button type="button" data-k="decks" data-v="3" aria-pressed="false">3</button>
+        </span>
+      </div>
       <div class="switch" title="What a five-card bust costs you"><a href="#settings" class="switch-lab"><span class="cjk">五龙</span> bust</a>
         <span class="seg" id="seg-variant">
           <button type="button" data-k="bust" data-v="1" aria-pressed="false">lose 1×</button>
@@ -493,6 +531,7 @@ button.drill:focus-visible { outline: 2px solid var(--focus); outline-offset: 2p
       <button type="button" role="tab" id="t-chart" aria-controls="chart" aria-selected="false">Strategy chart</button>
       <button type="button" role="tab" id="t-rules" aria-controls="rules" aria-selected="false">Rules</button>
       <button type="button" role="tab" id="t-why" aria-controls="why" aria-selected="false">Why it works</button>
+      <button type="button" role="tab" id="t-count" aria-controls="count" aria-selected="false">Card counting</button>
       <button type="button" role="tab" id="t-settings" aria-controls="settings" aria-selected="false">Settings</button>
     </nav>
   </div>
@@ -545,7 +584,7 @@ button.drill:focus-visible { outline: 2px solid var(--focus); outline-offset: 2p
   <div class="mc">
     <div class="panel-intro">
       <h2>Monte Carlo simulator</h2>
-      <p>Deal hundreds of thousands of real shuffled single-deck hands in your browser and watch the average settle onto the exact answer. Every hand starts from a fresh 52-card deck.</p>
+      <p>Deal hundreds of thousands of real shuffled hands in your browser and watch the average settle onto the exact answer. Every hand starts from a freshly shuffled deck (or decks, per the switch at the top).</p>
     </div>
     <div class="mc-grid">
       <div class="box">
@@ -669,6 +708,11 @@ button.drill:focus-visible { outline: 2px solid var(--focus); outline-offset: 2p
 <!-- ============================ WHY ============================ -->
 <section id="why" role="tabpanel" aria-labelledby="t-why" tabindex="-1" hidden>
   <!--WHY-->
+</section>
+
+<!-- ============================ SETTINGS ============================ -->
+<section id="count" role="tabpanel" aria-labelledby="t-count" tabindex="-1" hidden>
+<!--COUNT-->
 </section>
 
 <!-- ============================ SETTINGS ============================ -->

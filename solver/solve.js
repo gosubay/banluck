@@ -10,7 +10,8 @@
  *    zero-sum imperfect-information game; we solve it with CFR+ and report
  *    exploitability.
  *
- * Rule switches solved (every combination, 8 in all):
+ * Rule switches solved (every combination, 24 in all):
+ *   1, 2 or 3 decks
  *   five-card bust loses 1x / 2x
  *   surrender on a two-card 15: off / on (bet returned)
  *   五龙 21 pays 3x / 2x (same as any 五龙)
@@ -30,13 +31,15 @@ const OUT = argVal('--out', path.join(__dirname, '..', 'data', 'solution.json'))
 const JOBS = +argVal('--jobs', require('os').cpus().length);
 const ONLY = argVal('--only', null);
 
-const CNT = [4, 4, 4, 4, 4, 4, 4, 4, 4, 16]; // rank index 0 = Ace ... 9 = ten-value
+const ONE_DECK = [4, 4, 4, 4, 4, 4, 4, 4, 4, 16]; // rank index 0 = Ace ... 9 = ten-value
+const MAX_DECKS = 3;
+const CNT = ONE_DECK.slice(); // the deck in use (set by buildTables / setDeck)
 let DECK = 52;
 /**
- * Use a depleted deck (for card-counting studies): cnt[r] cards of each rank,
- * at most the full deck. Hand compositions are enumerated from the full deck,
- * so every table stays valid; impossible hands just get zero weight.
- * Call buildTables again after changing the deck.
+ * Set the deck: cnt[r] cards of each rank (any number of decks up to MAX_DECKS,
+ * or a depleted deck for card-counting studies). Hand compositions are
+ * enumerated for every hand of up to five cards, so every table stays valid;
+ * hands this deck cannot make just get zero weight. buildTables calls this.
  */
 function setDeck(cnt) {
   for (let r = 0; r < 10; r++) CNT[r] = cnt[r];
@@ -54,7 +57,7 @@ const packKey = (cnt) => { let k = 0; for (let i = 9; i >= 0; i--) k = k * 17 + 
       if (left === 0) comps.push({ cnt: Uint8Array.from(cur), n: size });
       return;
     }
-    for (let k = 0; k <= Math.min(left, CNT[i]); k++) { cur[i] = k; rec(i + 1, left - k, size); }
+    for (let k = 0; k <= left; k++) { cur[i] = k; rec(i + 1, left - k, size); } // up to five of a kind (multi-deck)
     cur[i] = 0;
   }
   for (let s = 2; s <= 5; s++) rec(0, s, s);
@@ -76,7 +79,6 @@ for (let i = 0; i < NC; i++) {
   KEY[i] = C.stateKey(cards);
   SPEC[i] = C.special2(cards);
   if (c.n < 5) for (let r = 0; r < 10; r++) {
-    if (c.cnt[r] + 1 > CNT[r]) continue;
     const nc = Uint8Array.from(c.cnt); nc[r]++;
     CHILD[i * 10 + r] = index.get(packKey(nc));
   }
@@ -91,7 +93,7 @@ const D2NS = bySize[2].filter((i) => !SPEC[i]);
 const D2ALL = bySize[2];
 
 const FALL = []; // FALL[a][k] = a (a-1) ... (a-k+1)
-for (let a = 0; a <= DECK; a++) { FALL[a] = [1]; for (let k = 1; k <= 5; k++) FALL[a][k] = FALL[a][k - 1] * Math.max(0, a - k + 1); }
+for (let a = 0; a <= 52 * MAX_DECKS; a++) { FALL[a] = [1]; for (let k = 1; k <= 5; k++) FALL[a][k] = FALL[a][k - 1] * Math.max(0, a - k + 1); }
 const choose2 = (a) => a * (a - 1) / 2;
 
 function feasible(p, d) {
@@ -126,7 +128,8 @@ function pcomp2(p, d) {
 }
 
 // ---- Rules-dependent tables ----------------------------------------------
-function buildTables(rules) {
+function buildTables(rules, deckCnt) {
+  setDeck(deckCnt || ONE_DECK.map((x) => x * (rules.decks || 1)));
   const EV = comps.map((c) => C.evaluate(cardsOf(c.cnt), rules));
   const TERM = new Uint8Array(NC), FORCED_P = new Uint8Array(NC), FORCED_D = new Uint8Array(NC);
   // SURR: two-card 15s the player may surrender. These are forced hits otherwise,
@@ -537,10 +540,11 @@ function allRuleSets() {
   for (const fiveCardBustMult of [1, 2])
     for (const surrender15 of [null, 0])
       for (const dragon21Bonus of [true, false])
-        out.push(C.rulesWith({ fiveCardBustMult, surrender15, dragon21Bonus }));
+        for (const decks of [1, 2, 3])
+          out.push(C.rulesWith({ decks, fiveCardBustMult, surrender15, dragon21Bonus }));
   return out;
 }
-const describe = (r) => `5-card bust ${r.fiveCardBustMult}x, surrender 15 ${r.surrender15 == null ? 'off' : r.surrender15 === 0 ? 'on' : 'lose half'}, 五龙 21 ${r.dragon21Bonus ? '3x' : '2x'}`;
+const describe = (r) => `${r.decks} deck${r.decks > 1 ? 's' : ''}, 5-card bust ${r.fiveCardBustMult}x, surrender 15 ${r.surrender15 == null ? 'off' : r.surrender15 === 0 ? 'on' : 'lose half'}, 五龙 21 ${r.dragon21Bonus ? '3x' : '2x'}`;
 
 function solveVariant(rules) {
   const t0 = Date.now();
@@ -638,5 +642,5 @@ if (require.main === module) {
 module.exports = {
   NC, SIZE, CNTS, KEY, SPEC, D2NS, bySize, cardsOf, comps, feasible, pcomp2,
   buildTables, playerPass, playerReach, allDealerPasses, evaluatePair, isPDecision, isSDecision,
-  sigmaFromPlayerChart, sigmaFromDealerChart, allRuleSets, describe, setDeck,
+  sigmaFromPlayerChart, sigmaFromDealerChart, allRuleSets, describe, setDeck, ONE_DECK, dealerChartEV,
 };

@@ -1,52 +1,45 @@
 #!/usr/bin/env node
 /*
- * Card counting groundwork: effect of removal (EOR).
+ * Card counting, exact, for every rule set (1-3 decks).
  *
- * For each rank, take one card of it out of the deck before the deal and
- * recompute the exact edge with both sides still playing their solved charts.
- * The change is that rank's effect of removal, the number every counting
- * system is built from. A good count tags each rank in proportion to its EOR.
+ * 1. Effect of removal (EOR): take one card of each rank out of the deck and
+ *    recompute the exact edge with both sides on their solved charts. Every
+ *    counting system is built from these numbers.
+ * 2. How well tag systems track the EORs (correlation, weighted by how many
+ *    cards of each rank there are).
+ * 3. The site's count ("count A": A-4 +1, 5-9 0, 10-K -1): sample part-dealt
+ *    decks (a quarter, under half and two thirds of the cards gone, as after
+ *    one, two or three rounds of a home game), compute the exact edge of each,
+ *    and relate it to the true count (running count per 52 cards left).
+ *    Both sides keep their full-deck charts, so the gains are a floor: a
+ *    counter who also changes plays does a little better.
  *
- * Also reports, for each banker decision that matters most in practice
- * (two-card hard 16 and 17), how much a seen card moves his chance of busting
- * if he draws.
- *
- * Then it scores some tag systems by how well they track the EORs
- * (correlation, the "betting correlation" of blackjack literature).
- *
- * Usage: node solver/counting.js [--in data/solution.json] [--out data/counting.json]
+ * Usage: node solver/counting.js [--samples 70] [--jobs 4] [--in data/solution.json] [--out data/counting.json]
  */
 'use strict';
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
-const S = require('./solve.js');
+const C = require('../js/core.js');
 
 const args = process.argv.slice(2);
 const argVal = (k, d) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : d; };
 const IN = argVal('--in', path.join(__dirname, '..', 'data', 'solution.json'));
 const OUT = argVal('--out', path.join(__dirname, '..', 'data', 'counting.json'));
-const sol = JSON.parse(fs.readFileSync(IN, 'utf8'));
+const SAMPLES = +argVal('--samples', 70); // per depth
+const JOBS = +argVal('--jobs', os.cpus().length);
+const ONLY = argVal('--only', null);
 
-const FULL = [4, 4, 4, 4, 4, 4, 4, 4, 4, 16];
-const RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', 'T'];
-
-function edgeWithDeck(v, cnt) {
-  S.setDeck(cnt);
-  const T = S.buildTables(v.rules);
-  const sp = S.sigmaFromPlayerChart(T, v.smart.pureChart, v.smart.surChart);
-  const sd = S.sigmaFromDealerChart(T, v.smart.dealerChart);
-  return S.evaluatePair(T, sp, sd).ev;
-}
-
-// Tag systems: tag per rank A..T. Positive tag = seeing that card is good for the player.
+const ONE = [4, 4, 4, 4, 4, 4, 4, 4, 4, 16];
+// Tags per rank A..10-K. Positive = seeing that card is good for the player.
+const COUNT_A = [1, 1, 1, 1, 0, 0, 0, 0, 0, -1];
 const SYSTEMS = {
-  'Hi-Lo (A,T high -1; 2-6 low +1; 7-9 neutral)': [-1, 1, 1, 1, 1, 1, 0, 0, 0, -1],
-  'KO (adds 7 as low)': [-1, 1, 1, 1, 1, 1, 1, 0, 0, -1],
-  'Hi-Opt I (Aces and 2s neutral)': [0, 0, 1, 1, 1, 1, 0, 0, 0, -1],
-  'Aces only': [-1, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-  'Banluck count (A-4 +1; 5 0; 6-K -1)': [1, 1, 1, 1, 1, 0, -1, -1, -1, -1],
-  'Banluck level 2 (A-4 +2; 5 0; 6-9 -1; 10-K -2)': [2, 2, 2, 2, 2, 0, -1, -1, -1, -2],
+  'Count A (A-4 +1, 5-9 0, 10-K -1)': COUNT_A,
+  'Hi-Lo (blackjack)': [-1, 1, 1, 1, 1, 1, 0, 0, 0, -1],
+  'A-5 +1, 6-8 0, 9-K -1': [1, 1, 1, 1, 1, 0, 0, 0, -1, -1],
+  'A-4 +2, 5 0, 6-K -1': [2, 2, 2, 2, 0, -1, -1, -1, -1, -1],
 };
+const DEPTHS = [0.25, 0.45, 0.65]; // share of the cards already seen
 
 const corr = (a, b, w) => {
   const W = w.reduce((x, y) => x + y, 0);
@@ -56,40 +49,67 @@ const corr = (a, b, w) => {
   return ab / Math.sqrt(aa * bb);
 };
 
-const out = { generated: new Date().toISOString(), variants: {} };
-for (const id of argVal('--variants', 'bust2,bust1,bust2-sur,bust2-d2').split(',')) {
-  const v = sol.variants[id];
-  if (!v) continue;
-  const base = edgeWithDeck(v, FULL);
-  const eor = RANKS.map((_, r) => { const c = FULL.slice(); c[r]--; return edgeWithDeck(v, c) - base; });
-  S.setDeck(FULL);
-  // Best linear tags: EOR scaled so a ten-value card is -1 (or +1).
-  const scale = Math.abs(eor[9]) || 1;
-  const ideal = eor.map((x) => +(x / scale).toFixed(2));
-  const systems = {};
-  for (const [name, tags] of Object.entries(SYSTEMS)) systems[name] = +corr(tags, eor, FULL).toFixed(3);
-  out.variants[id] = { rules: v.rules, base, eor, ideal, systems };
-  console.log(`\n${id}  base edge ${(base * 100).toFixed(3)}%`);
-  console.log('  rank   EOR (player, % per card removed)   ideal tag');
-  RANKS.forEach((r, i) => console.log(`  ${r.padEnd(5)}  ${(eor[i] * 100).toFixed(3).padStart(8)}%                           ${ideal[i].toFixed(2).padStart(6)}`));
-  for (const [n, c] of Object.entries(systems)) console.log(`  correlation with ${n}: ${c}`);
+function analyse(id, v) {
+  const S = require('./solve.js');
+  const edge = (cnt) => {
+    const T = S.buildTables(v.rules, cnt);
+    return S.evaluatePair(T, S.sigmaFromPlayerChart(T, v.smart.pureChart, v.smart.surChart), S.sigmaFromDealerChart(T, v.smart.dealerChart)).ev;
+  };
+  const full = ONE.map((x) => x * v.rules.decks), N = full.reduce((a, b) => a + b, 0);
+  const base = edge(full);
+  const eor = full.map((_, r) => { const c = full.slice(); c[r]--; return edge(c) - base; });
+  const systems = Object.fromEntries(Object.entries(SYSTEMS).map(([n, t]) => [n, +corr(t, eor, full).toFixed(3)]));
+
+  const rand = C.rng(12345 + v.rules.decks * 7 + v.rules.fiveCardBustMult * 13 + (v.rules.surrender15 == null ? 0 : 29) + (v.rules.dragon21Bonus ? 0 : 31));
+  const samples = []; // [true count, exact edge]
+  for (const f of DEPTHS) {
+    const k = Math.round(f * N);
+    for (let i = 0; i < SAMPLES; i++) {
+      const deck = []; full.forEach((c, r) => { for (let j = 0; j < c; j++) deck.push(r); });
+      const cnt = full.slice(); let rc = 0;
+      for (let j = 0; j < k; j++) { const r = deck.splice(Math.floor(rand() * deck.length), 1)[0]; cnt[r]--; rc += COUNT_A[r]; }
+      samples.push([rc / ((N - k) / 52), edge(cnt)]);
+    }
+  }
+  // least squares: edge = a + b * trueCount
+  const n = samples.length, mx = samples.reduce((s, x) => s + x[0], 0) / n, my = samples.reduce((s, x) => s + x[1], 0) / n;
+  let sxy = 0, sxx = 0, syy = 0;
+  for (const [x, y] of samples) { sxy += (x - mx) * (y - my); sxx += (x - mx) ** 2; syy += (y - my) ** 2; }
+  const b = sxy / sxx, a = my - b * mx, r2 = sxy * sxy / (sxx * syy);
+  const bins = [];
+  for (let tc = -6; tc <= 8; tc++) {
+    const xs = samples.filter((s) => Math.max(-6, Math.min(8, Math.round(s[0]))) === tc);
+    if (xs.length) bins.push({ tc, n: xs.length, edge: +(xs.reduce((s, x) => s + x[1], 0) / xs.length).toFixed(5), ahead: +(xs.filter((x) => x[1] > 0).length / xs.length).toFixed(3) });
+  }
+  const r6 = (x) => +x.toFixed(6);
+  return {
+    base: r6(base), eor: eor.map(r6), systems,
+    fit: { a: r6(a), b: r6(b), r2: +r2.toFixed(3), threshold: b > 0 ? +(-a / b).toFixed(2) : null },
+    ahead: +(samples.filter((s) => s[1] > 0).length / n).toFixed(3), samples: n, bins,
+  };
 }
 
-// Banker draw risk: two-card hard 16 or 17, chance the next card busts him,
-// full deck vs after seeing k extra low (2-6) or high (T) cards.
-const bust = (total, cnt) => { const n = cnt.reduce((a, b) => a + b, 0); let b = 0; for (let r = 0; r < 10; r++) { const val = r === 0 ? 1 : r + 1; if (total + val > 21) b += cnt[r]; } return b / n; };
-out.bankerBust = {};
-for (const total of [16, 17]) {
-  const rows = [];
-  // banker's own two cards removed: 16 = T+6, 17 = T+7
-  const own = FULL.slice(); own[9]--; own[total - 11]--;
-  for (const [label, seen] of [['nothing seen', []], ['8 low cards seen (2-6)', [1, 2, 3, 4, 5, 1, 2, 3]], ['8 ten-value cards seen', [9, 9, 9, 9, 9, 9, 9, 9]]]) {
-    const c = own.slice(); for (const r of seen) c[r]--;
-    rows.push({ label, bust: bust(total, c) });
-  }
-  out.bankerBust[total] = rows;
-  console.log(`\nBanker on two-card hard ${total} (T + ${total - 10}): chance the next card busts him`);
-  for (const r of rows) console.log(`  ${r.label.padEnd(26)} ${(r.bust * 100).toFixed(1)}%`);
+if (ONLY) {
+  const sol = JSON.parse(fs.readFileSync(IN, 'utf8'));
+  process.stdout.write(JSON.stringify(analyse(ONLY, sol.variants[ONLY])));
+  return;
 }
-fs.writeFileSync(OUT, JSON.stringify(out, null, 1));
-console.log('\nwrote', OUT);
+
+(async () => {
+  const { execFile } = require('child_process');
+  const sol = JSON.parse(fs.readFileSync(IN, 'utf8'));
+  const ids = Object.keys(sol.variants), queue = ids.slice(), res = {};
+  const run = (id) => new Promise((ok, no) => execFile(process.execPath, [__filename, '--only', id, '--in', IN, '--samples', String(SAMPLES)], { maxBuffer: 1 << 26 }, (e, so) => (e ? no(e) : ok(JSON.parse(so)))));
+  await Promise.all(Array.from({ length: JOBS }, async () => {
+    while (queue.length) {
+      const id = queue.shift(), t0 = Date.now();
+      res[id] = await run(id);
+      const x = res[id];
+      console.log(`${id.padEnd(18)} base ${(x.base * 100).toFixed(2).padStart(6)}%  +${(x.fit.b * 100).toFixed(3)}%/true count  bet big from TC ${x.fit.threshold}  R2 ${x.fit.r2}  count A corr ${x.systems['Count A (A-4 +1, 5-9 0, 10-K -1)']}  (${((Date.now() - t0) / 1000).toFixed(0)}s)`);
+    }
+  }));
+  const out = { generated: new Date().toISOString(), tags: COUNT_A, depths: DEPTHS, variants: {} };
+  for (const id of ids) out.variants[id] = res[id];
+  fs.writeFileSync(OUT, JSON.stringify(out));
+  console.log('wrote', OUT, (fs.statSync(OUT).size / 1024).toFixed(0) + ' KB');
+})().catch((e) => { console.error(e); process.exit(1); });
