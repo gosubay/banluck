@@ -74,7 +74,7 @@
   }
 
   // ---------------- tabs ----------------
-  const TABS = ['play', 'chart', 'rules', 'why', 'count', 'settings'];
+  const TABS = ['play', 'chart', 'rules', 'why', 'count', 'settings', 'friends'];
   function showTab(id, focus) {
     if (!TABS.includes(id)) id = 'play';
     TABS.forEach((t) => {

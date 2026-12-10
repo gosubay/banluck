@@ -200,6 +200,38 @@ table.mini .cell { padding: 4px 2px; font-size: .75rem; }
 .callout { border-left: 3px solid var(--gold); padding: 4px 0 4px 14px; color: var(--ink); }
 .kbd { font-family: var(--font-mono); font-size: .85em; padding: 1px 6px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); }
 [role="tabpanel"]:focus { outline: none; }
+/* ---- Play with friends (Jio Kaki) ---- */
+.jk { max-width: 760px; margin: 0 auto; display: grid; gap: 18px; }
+.jk-hero { display: flex; gap: 20px; align-items: flex-start; justify-content: space-between; }
+.jk-eyebrow { font-size: .75rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--gold); }
+.jk-hero h2 { font-size: clamp(1.6rem, 5vw, 2.3rem); line-height: 1.1; margin: 6px 0 10px; }
+.jk-hero p { color: var(--muted); max-width: 46ch; }
+.jk-app { width: 128px; height: 128px; flex: none; border-radius: 26px; }
+@media (max-width: 520px) { .jk-hero { flex-direction: column-reverse; } .jk-app { width: 96px; height: 96px; } }
+.jk-h { font-size: 1.25rem; padding-top: 14px; border-top: 1px solid var(--ink); }
+.jk-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+@media (max-width: 520px) { .jk-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.jk-tile { border-radius: 18px; aspect-ratio: 1 / 1; padding: 12px 12px 0; display: flex; flex-direction: column; overflow: hidden; }
+.jk-tile b { font-size: clamp(.8rem, 2.4vw, 1.05rem); font-weight: 800; letter-spacing: .02em; }
+.jk-tile i { display: block; width: 36px; height: 3px; border-radius: 2px; margin: 5px 0 0; }
+.jk-cards { flex: 1; display: flex; align-items: center; justify-content: center; gap: 0; }
+.jc { width: 34%; max-width: 54px; aspect-ratio: 3 / 4; background: #fffdf7; border-radius: 8px; box-shadow: 0 4px 0 #8c1c1c; transform: rotate(var(--r, 0deg)); color: #1b1b1b; font: 800 clamp(1rem, 3.4vw, 1.5rem)/1 var(--font-body); padding: 6px 0 0 6px; position: relative; margin-inline: -2px; }
+.jc em { font-style: normal; position: absolute; right: 6px; bottom: 6px; font-size: .9em; }
+.jc.red { color: #d9263f; } .jc.blue { color: #2d6cf0; } .jc.green { color: #1b9a50; }
+.jc.mj { display: grid; place-items: center; padding: 0; box-shadow: 0 4px 0 #1b9a50; font-size: clamp(1.3rem, 4.4vw, 2rem); }
+.jd { width: 24%; flex: none; aspect-ratio: 1; background: #f4f4f8; border-radius: 7px; box-shadow: 0 3px 0 #b9b9d0; display: grid; place-items: center; font-size: clamp(1.2rem, 4vw, 1.9rem); color: #1b1b1b; margin-inline: 1px; align-self: center; }
+.jk-cup { width: 30%; height: 26%; background: #d9263f; clip-path: polygon(15% 0, 100% 0, 85% 100%, 0 100%); align-self: flex-start; margin: 0 -2% 18px 0; flex: none; }
+.jc.mj u { width: 56%; height: 62%; border: 3px solid #2d6cf0; border-radius: 5px; display: block; }
+.jk-tile:last-child .jk-cards { gap: 2px; padding-bottom: 8px; }
+.jk-steps { list-style: none; padding: 0; display: grid; gap: 12px; }
+.jk-steps li { display: flex; gap: 14px; align-items: flex-start; }
+.jk-steps span { flex: none; width: 30px; height: 30px; border-radius: 50%; background: #c9962b; color: #2a1c06; font-weight: 800; display: grid; place-items: center; }
+.jk-cta { display: block; text-align: center; background: #2b1a17; color: #fff; padding: 18px 16px; border-radius: 16px; font-size: clamp(1.05rem, 3.6vw, 1.35rem); font-weight: 700; text-decoration: none; }
+.jk-cta b { color: #d9a93a; }
+.jk-cta:hover { filter: brightness(1.15); }
+.jk-foot { color: var(--muted); font-size: .9rem; padding-top: 12px; border-top: 1px solid var(--line); }
+.jk-foot b { color: var(--ink); }
+
 
 /* ---- Illustrated cards (SVG, drawn by app.js) ---- */
 .pc { width: var(--cw, 46px); height: auto; aspect-ratio: 60 / 84; display: block; flex: none; color: var(--card-ink); filter: drop-shadow(0 1px 0 rgba(0,0,0,.16)) drop-shadow(0 3px 5px rgba(0,0,0,.14)); }
@@ -533,6 +565,7 @@ button.drill:focus-visible { outline: 2px solid var(--focus); outline-offset: 2p
       <button type="button" role="tab" id="t-why" aria-controls="why" aria-selected="false">Why it works</button>
       <button type="button" role="tab" id="t-count" aria-controls="count" aria-selected="false">Card counting</button>
       <button type="button" role="tab" id="t-settings" aria-controls="settings" aria-selected="false">Settings</button>
+      <button type="button" role="tab" id="t-friends" aria-controls="friends" aria-selected="false">Play with friends</button>
     </nav>
   </div>
 </header>
@@ -718,6 +751,11 @@ button.drill:focus-visible { outline: 2px solid var(--focus); outline-offset: 2p
 <!-- ============================ SETTINGS ============================ -->
 <section id="settings" role="tabpanel" aria-labelledby="t-settings" tabindex="-1" hidden>
 <!--SETTINGS-->
+</section>
+
+<!-- ============================ FRIENDS ============================ -->
+<section id="friends" role="tabpanel" aria-labelledby="t-friends" tabindex="-1" hidden>
+<!--FRIENDS-->
 </section>
 
 </div>
