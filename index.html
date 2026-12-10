@@ -206,6 +206,38 @@ table.mini .cell { padding: 4px 2px; font-size: .75rem; }
 .callout { border-left: 3px solid var(--gold); padding: 4px 0 4px 14px; color: var(--ink); }
 .kbd { font-family: var(--font-mono); font-size: .85em; padding: 1px 6px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); }
 [role="tabpanel"]:focus { outline: none; }
+/* ---- Play with friends (Jio Kaki) ---- */
+.jk { max-width: 760px; margin: 0 auto; display: grid; gap: 18px; }
+.jk-hero { display: flex; gap: 20px; align-items: flex-start; justify-content: space-between; }
+.jk-eyebrow { font-size: .75rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--gold); }
+.jk-hero h2 { font-size: clamp(1.6rem, 5vw, 2.3rem); line-height: 1.1; margin: 6px 0 10px; }
+.jk-hero p { color: var(--muted); max-width: 46ch; }
+.jk-app { width: 128px; height: 128px; flex: none; border-radius: 26px; }
+@media (max-width: 520px) { .jk-hero { flex-direction: column-reverse; } .jk-app { width: 96px; height: 96px; } }
+.jk-h { font-size: 1.25rem; padding-top: 14px; border-top: 1px solid var(--ink); }
+.jk-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+@media (max-width: 520px) { .jk-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.jk-tile { border-radius: 18px; aspect-ratio: 1 / 1; padding: 12px 12px 0; display: flex; flex-direction: column; overflow: hidden; }
+.jk-tile b { font-size: clamp(.8rem, 2.4vw, 1.05rem); font-weight: 800; letter-spacing: .02em; }
+.jk-tile i { display: block; width: 36px; height: 3px; border-radius: 2px; margin: 5px 0 0; }
+.jk-cards { flex: 1; display: flex; align-items: center; justify-content: center; gap: 0; }
+.jc { width: 34%; max-width: 54px; aspect-ratio: 3 / 4; background: #fffdf7; border-radius: 8px; box-shadow: 0 4px 0 #8c1c1c; transform: rotate(var(--r, 0deg)); color: #1b1b1b; font: 800 clamp(1rem, 3.4vw, 1.5rem)/1 var(--font-body); padding: 6px 0 0 6px; position: relative; margin-inline: -2px; }
+.jc em { font-style: normal; position: absolute; right: 6px; bottom: 6px; font-size: .9em; }
+.jc.red { color: #d9263f; } .jc.blue { color: #2d6cf0; } .jc.green { color: #1b9a50; }
+.jc.mj { display: grid; place-items: center; padding: 0; box-shadow: 0 4px 0 #1b9a50; font-size: clamp(1.3rem, 4.4vw, 2rem); }
+.jd { width: 24%; flex: none; aspect-ratio: 1; background: #f4f4f8; border-radius: 7px; box-shadow: 0 3px 0 #b9b9d0; display: grid; place-items: center; font-size: clamp(1.2rem, 4vw, 1.9rem); color: #1b1b1b; margin-inline: 1px; align-self: center; }
+.jk-cup { width: 30%; height: 26%; background: #d9263f; clip-path: polygon(15% 0, 100% 0, 85% 100%, 0 100%); align-self: flex-start; margin: 0 -2% 18px 0; flex: none; }
+.jc.mj u { width: 56%; height: 62%; border: 3px solid #2d6cf0; border-radius: 5px; display: block; }
+.jk-tile:last-child .jk-cards { gap: 2px; padding-bottom: 8px; }
+.jk-steps { list-style: none; padding: 0; display: grid; gap: 12px; }
+.jk-steps li { display: flex; gap: 14px; align-items: flex-start; }
+.jk-steps span { flex: none; width: 30px; height: 30px; border-radius: 50%; background: #c9962b; color: #2a1c06; font-weight: 800; display: grid; place-items: center; }
+.jk-cta { display: block; text-align: center; background: #2b1a17; color: #fff; padding: 18px 16px; border-radius: 16px; font-size: clamp(1.05rem, 3.6vw, 1.35rem); font-weight: 700; text-decoration: none; }
+.jk-cta b { color: #d9a93a; }
+.jk-cta:hover { filter: brightness(1.15); }
+.jk-foot { color: var(--muted); font-size: .9rem; padding-top: 12px; border-top: 1px solid var(--line); }
+.jk-foot b { color: var(--ink); }
+
 
 /* ---- Illustrated cards (SVG, drawn by app.js) ---- */
 .pc { width: var(--cw, 46px); height: auto; aspect-ratio: 60 / 84; display: block; flex: none; color: var(--card-ink); filter: drop-shadow(0 1px 0 rgba(0,0,0,.16)) drop-shadow(0 3px 5px rgba(0,0,0,.14)); }
@@ -541,6 +573,7 @@ button.drill:focus-visible { outline: 2px solid var(--focus); outline-offset: 2p
       <button type="button" role="tab" id="t-why" aria-controls="why" aria-selected="false">Why it works</button>
       <button type="button" role="tab" id="t-count" aria-controls="count" aria-selected="false">Card counting</button>
       <button type="button" role="tab" id="t-settings" aria-controls="settings" aria-selected="false">Settings</button>
+      <button type="button" role="tab" id="t-friends" aria-controls="friends" aria-selected="false">Play with friends</button>
     </nav>
   </div>
 </header>
@@ -1414,6 +1447,82 @@ button.drill:focus-visible { outline: 2px solid var(--focus); outline-offset: 2p
 
 </section>
 
+<!-- ============================ FRIENDS ============================ -->
+<section id="friends" role="tabpanel" aria-labelledby="t-friends" tabindex="-1" hidden>
+  <div class="jk">
+    <div class="jk-hero">
+      <div class="jk-hero-text">
+        <span class="jk-eyebrow">Play it</span>
+        <h2>Play Banluck with your kakis this CNY</h2>
+        <p>Plus the rest of your CNY table games, on your phones. No cards to shuffle, nothing to download, and nobody stuck keeping score.</p>
+      </div>
+      <svg class="jk-app" viewBox="0 0 200 200" role="img" aria-label="Jio Kaki: a lucky cat holding an ace of spades">
+        <rect width="200" height="200" rx="40" fill="#a8160f"/>
+        <!-- ears -->
+        <path d="M52 70 L58 34 L86 56 Z" fill="#d9a21f" stroke="#7a4d08" stroke-width="3" stroke-linejoin="round"/>
+        <path d="M148 70 L142 34 L114 56 Z" fill="#d9a21f" stroke="#7a4d08" stroke-width="3" stroke-linejoin="round"/>
+        <!-- body -->
+        <path d="M46 176 C40 130 58 112 100 112 C142 112 160 130 154 176 Z" fill="#e8b832" stroke="#7a4d08" stroke-width="3"/>
+        <!-- head -->
+        <ellipse cx="100" cy="84" rx="50" ry="42" fill="#efc23c" stroke="#7a4d08" stroke-width="3"/>
+        <!-- eyes: half-lidded, smug -->
+        <path d="M68 82 Q78 74 88 82 Z" fill="#fff6d8" stroke="#3b2404" stroke-width="2.5"/>
+        <path d="M112 82 Q122 74 132 82 Z" fill="#fff6d8" stroke="#3b2404" stroke-width="2.5"/>
+        <path d="M66 80 H90 M110 80 H134" stroke="#3b2404" stroke-width="4" stroke-linecap="round"/>
+        <circle cx="80" cy="81" r="3" fill="#3b2404"/><circle cx="120" cy="81" r="3" fill="#3b2404"/>
+        <path d="M95 94 L105 94 L100 100 Z" fill="#d6543c"/>
+        <path d="M100 100 Q92 110 84 104 M100 100 Q108 110 116 104" fill="none" stroke="#3b2404" stroke-width="2.5" stroke-linecap="round"/>
+        <!-- whiskers -->
+        <path d="M58 96 L38 92 M58 102 L38 106 M142 96 L162 92 M142 102 L162 106" stroke="#3b2404" stroke-width="2" stroke-linecap="round"/>
+        <!-- collar -->
+        <path d="M62 120 Q100 138 138 120 L136 132 Q100 148 64 132 Z" fill="#c92a20" stroke="#7a1410" stroke-width="2"/>
+        <circle cx="100" cy="140" r="6" fill="#f2c94c" stroke="#7a4d08" stroke-width="2"/>
+        <!-- raised paw + cards -->
+        <g transform="rotate(-14 56 130)">
+          <rect x="30" y="100" width="42" height="58" rx="6" fill="#fffdf7" stroke="#bbb" stroke-width="1.5"/>
+          <text x="36" y="120" font-size="16" font-weight="800" fill="#c2201a" font-family="Arial,sans-serif">A</text>
+          <text x="40" y="146" font-size="18" fill="#c2201a" font-family="Arial,sans-serif">&#9829;</text>
+        </g>
+        <g transform="rotate(8 122 140)">
+          <rect x="102" y="106" width="46" height="62" rx="6" fill="#fffdf7" stroke="#bbb" stroke-width="1.5"/>
+          <text x="108" y="126" font-size="17" font-weight="800" fill="#1b1b1b" font-family="Arial,sans-serif">A</text>
+          <text x="114" y="154" font-size="22" fill="#1b1b1b" font-family="Arial,sans-serif">&#9824;</text>
+        </g>
+        <ellipse cx="62" cy="166" rx="16" ry="12" fill="#efc23c" stroke="#7a4d08" stroke-width="3"/>
+        <ellipse cx="136" cy="168" rx="14" ry="11" fill="#efc23c" stroke="#7a4d08" stroke-width="3"/>
+      </svg>
+    </div>
+
+    <h3 class="jk-h">On Jio Kaki</h3>
+    <div class="jk-grid">
+      <div class="jk-tile" style="background:#17505a"><b style="color:#ffd84a">IN BETWEEN</b><i style="background:#22c3b8"></i>
+        <div class="jk-cards"><span class="jc" style="--r:-6deg">A<em>&#9824;</em></span><span class="jk-dots">&bull; &bull; &bull; &bull; &bull;</span><span class="jc red" style="--r:6deg">K<em>&#9829;</em></span></div></div>
+      <div class="jk-tile" style="background:#d9263f"><b style="color:#ffd0a0">BANLUCK</b><i style="background:#ffc933"></i>
+        <div class="jk-cards"><span class="jc" style="--r:-8deg">7<em>&#9824;</em></span><span class="jc red" style="--r:0deg;margin-top:-10px">7<em>&#9829;</em></span><span class="jc blue" style="--r:8deg">7<em>&#9830;</em></span></div></div>
+      <div class="jk-tile" style="background:#2d6cf0"><b style="color:#fff">CHOR DAI DEE</b><i style="background:#ffc933"></i>
+        <div class="jk-cards"><span class="jc red" style="--r:-6deg">2<em>&#9829;</em></span><span class="jc" style="--r:6deg">2<em>&#9824;</em></span></div></div>
+      <div class="jk-tile" style="background:#fde8c4"><b style="color:#d9263f">SI KI PI</b><i style="background:#d9263f"></i>
+        <div class="jk-cards"><span class="jc" style="--r:-6deg">A<em>&#9827;</em></span><span class="jc red" style="--r:-2deg">A<em>&#9829;</em></span><span class="jc green" style="--r:2deg">2<em>&#9827;</em></span><span class="jc blue" style="--r:6deg">8<em>&#9830;</em></span></div></div>
+      <div class="jk-tile" style="background:#e1f1de"><b style="color:#1b9a50">MAHJONG</b><i style="background:#1b9a50"></i>
+        <div class="jk-cards"><span class="jc mj" style="--r:-4deg;color:#d9263f">&#20013;</span><span class="jc mj" style="--r:0deg"><u></u></span><span class="jc mj" style="--r:4deg;color:#1b9a50">&#30332;</span></div></div>
+      <div class="jk-tile" style="background:#22c1b6"><b style="color:#0c2b28">LIAR'S DICE</b><i style="background:#0c2b28"></i>
+        <div class="jk-cards"><span class="jk-cup"></span><span class="jd">&#9856;</span><span class="jd">&#9860;</span><span class="jd">&#9861;</span></div></div>
+    </div>
+
+    <h3 class="jk-h">How it works</h3>
+    <ol class="jk-steps">
+      <li><span>1</span>Open Jio Kaki and host a room.</li>
+      <li><span>2</span>Drop the 4-letter code in the group chat.</li>
+      <li><span>3</span>Up to 8 players. Jio Kaki keeps the running tally and works out who wins and who loses at the end.</li>
+    </ol>
+
+    <a class="jk-cta" href="http://jiokaki.pages.dev?utm_source=banluck" target="_blank" rel="noopener">Play free at <b>jiokaki.pages.dev</b> &rarr;</a>
+
+    <p class="jk-foot">More maths on games, money and risk: follow <b>@heygalvinbay</b> on Instagram and YouTube.</p>
+  </div>
+
+</section>
+
 </div>
 </main>
 
@@ -1972,7 +2081,7 @@ window.EXACT_SRC = "/*\n * Exact expected values for one hand, by direct enumera
   }
 
   // ---------------- tabs ----------------
-  const TABS = ['play', 'chart', 'rules', 'why', 'count', 'settings'];
+  const TABS = ['play', 'chart', 'rules', 'why', 'count', 'settings', 'friends'];
   function showTab(id, focus) {
     if (!TABS.includes(id)) id = 'play';
     TABS.forEach((t) => {
